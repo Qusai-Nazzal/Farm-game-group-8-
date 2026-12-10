@@ -84,6 +84,12 @@ collision_layer = 2
 motion_mode = 1
 script = ExtResource("1_4kuee")
 
+[node name="Shadow" type="Polygon2D" parent="."]
+position = Vector2(0, 2)
+color = Color(0.09, 0.14, 0.07, 0.28)
+polygon = PackedVector2Array(-6, 0, -3, 2, 3, 2, 6, 0, 3, -2, -3, -2)
+antialiased = false
+
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1627730891]
 position = Vector2(0, -8)
 sprite_frames = SubResource("SpriteFrames_npwbq")

@@ -19,7 +19,7 @@ theme = ExtResource("2_6ll6g")
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
-offset_right = 128.0
+offset_right = 136.0
 offset_bottom = 56.0
 mouse_filter = 2
 theme_type_variation = &"Card"
@@ -31,6 +31,7 @@ mouse_filter = 2
 [node name="StatusRow" type="HBoxContainer" parent="HUDRoot/StatusPanel/StatusMargin" unique_id=632255442]
 layout_mode = 2
 mouse_filter = 2
+theme_override_constants/separation = 16
 
 [node name="DayBlock" type="VBoxContainer" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow" unique_id=272585998]
 layout_mode = 2
