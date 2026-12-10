@@ -1,0 +1,164 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="1_theme"]
+
+[node name="ThemePreview" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.254902, 0.41960785, 0.23137255, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderCard" type="PanelContainer" parent="Center/Content"]
+layout_mode = 2
+theme_type_variation = &"Card"
+
+[node name="HeaderMargin" type="MarginContainer" parent="Center/Content/HeaderCard"]
+layout_mode = 2
+
+[node name="HeaderBody" type="VBoxContainer" parent="Center/Content/HeaderCard/HeaderMargin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Center/Content/HeaderCard/HeaderMargin/HeaderBody"]
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Farm Game - Theme Preview"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Center/Content/HeaderCard/HeaderMargin/HeaderBody"]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Kenney Pixel 16 | Kenney Mini Square 8 | 640x360 base"
+horizontal_alignment = 1
+
+[node name="ButtonCard" type="PanelContainer" parent="Center/Content"]
+layout_mode = 2
+theme_type_variation = &"Card"
+
+[node name="Margin" type="MarginContainer" parent="Center/Content/ButtonCard"]
+layout_mode = 2
+
+[node name="Body" type="VBoxContainer" parent="Center/Content/ButtonCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ButtonsHeading" type="Label" parent="Center/Content/ButtonCard/Margin/Body"]
+layout_mode = 2
+text = "Buttons"
+
+[node name="ButtonRow" type="HBoxContainer" parent="Center/Content/ButtonCard/Margin/Body"]
+layout_mode = 2
+
+[node name="Normal" type="Button" parent="Center/Content/ButtonCard/Margin/Body/ButtonRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Normal"
+
+[node name="Disabled" type="Button" parent="Center/Content/ButtonCard/Margin/Body/ButtonRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+text = "Disabled"
+
+[node name="Tip" type="Button" parent="Center/Content/ButtonCard/Margin/Body/ButtonRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Themed tooltip: cream text on dark wood."
+text = "Hover Me"
+
+[node name="ProgressHeading" type="Label" parent="Center/Content/ButtonCard/Margin/Body"]
+layout_mode = 2
+text = "Progress"
+
+[node name="Progress" type="ProgressBar" parent="Center/Content/ButtonCard/Margin/Body"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+value = 65.0
+
+[node name="InventoryCard" type="PanelContainer" parent="Center/Content"]
+layout_mode = 2
+theme_type_variation = &"Card"
+
+[node name="Margin2" type="MarginContainer" parent="Center/Content/InventoryCard"]
+layout_mode = 2
+
+[node name="Body2" type="VBoxContainer" parent="Center/Content/InventoryCard/Margin2"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InvHeading" type="Label" parent="Center/Content/InventoryCard/Margin2/Body2"]
+layout_mode = 2
+text = "Inventory Slots"
+
+[node name="Slots" type="HBoxContainer" parent="Center/Content/InventoryCard/Margin2/Body2"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 4
+
+[node name="Slot1" type="PanelContainer" parent="Center/Content/InventoryCard/Margin2/Body2/Slots"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"InventorySlot"
+
+[node name="Slot2" type="PanelContainer" parent="Center/Content/InventoryCard/Margin2/Body2/Slots"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"InventorySlot"
+
+[node name="Slot3" type="PanelContainer" parent="Center/Content/InventoryCard/Margin2/Body2/Slots"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"InventorySlot"
+
+[node name="Slot4" type="PanelContainer" parent="Center/Content/InventoryCard/Margin2/Body2/Slots"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"InventorySlot"
+
+[node name="Slot5" type="PanelContainer" parent="Center/Content/InventoryCard/Margin2/Body2/Slots"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"InventorySlot"
+
+[node name="Slot6" type="PanelContainer" parent="Center/Content/InventoryCard/Margin2/Body2/Slots"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"InventorySlot"
+
+[node name="TooltipCard" type="PanelContainer" parent="Center/Content"]
+layout_mode = 2
+theme_type_variation = &"TooltipCard"
+
+[node name="Margin3" type="MarginContainer" parent="Center/Content/TooltipCard"]
+layout_mode = 2
+
+[node name="TipText" type="Label" parent="Center/Content/TooltipCard/Margin3"]
+layout_mode = 2
+theme_type_variation = &"TooltipText"
+text = "Tooltip style - cream text on dark wood with a gold border."
+horizontal_alignment = 1
