@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="1_4kuee"]
+[ext_resource type="Texture2D" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="2_524rm"]
+[ext_resource type="Script" path="res://scripts/player/player_animation.gd" id="3_tpg5x"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_c3xxp"]
+atlas = ExtResource("2_524rm")
+region = Rect2(16, 144, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_npwbq"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3xxp")
+}],
+"loop": 1,
+"name": &"idle_down",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3xxp")
+}],
+"loop": 1,
+"name": &"idle_left",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3xxp")
+}],
+"loop": 1,
+"name": &"idle_right",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3xxp")
+}],
+"loop": 1,
+"name": &"idle_up",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3xxp")
+}],
+"loop": 1,
+"name": &"walk_down",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3xxp")
+}],
+"loop": 1,
+"name": &"walk_left",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3xxp")
+}],
+"loop": 1,
+"name": &"walk_right",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3xxp")
+}],
+"loop": 1,
+"name": &"walk_up",
+"speed": 8.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_v42im"]
+size = Vector2(8, 6)
+
+[node name="Player" type="CharacterBody2D" unique_id=1368363294]
+z_index = 1
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_4kuee")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1627730891]
+position = Vector2(0, -8)
+sprite_frames = SubResource("SpriteFrames_npwbq")
+animation = &"idle_down"
+script = ExtResource("3_tpg5x")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1319316551]
+position = Vector2(0, -3)
+shape = SubResource("RectangleShape2D_v42im")

@@ -1,6 +1,10 @@
 [gd_scene format=4]
 
 [ext_resource type="TileSet" path="res://resources/tilesets/farm_tileset.tres" id="1_umcpx"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_771ck"]
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="3_xctj8"]
+[ext_resource type="PackedScene" path="res://scenes/player/PlayerCamera.tscn" id="4_2vybq"]
+[ext_resource type="Script" path="res://scripts/player/player_camera.gd" id="5_7qw0u"]
 
 [node name="Farm" type="Node2D" unique_id=1535862818]
 
@@ -34,3 +38,21 @@ position = Vector2(216, 264)
 
 [node name="Player2Spawn" type="Marker2D" parent="SpawnPoints" unique_id=1303001476]
 position = Vector2(328, 264)
+
+[node name="Player" type="CharacterBody2D" parent="." unique_id=1368363294 instance=ExtResource("2_771ck")]
+z_index = 1
+position = Vector2(216, 264)
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("3_xctj8")
+
+[node name="PlayerCamera" type="Camera2D" parent="." unique_id=794980803 instance=ExtResource("4_2vybq")]
+position = Vector2(216, 264)
+limit_left = 0
+limit_top = 0
+limit_right = 640
+limit_bottom = 368
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+script = ExtResource("5_7qw0u")
+target_path = NodePath("../Player")
