@@ -1,11 +1,17 @@
 [gd_resource type="Resource" script_class="ItemDefinition" format=3]
 
+[ext_resource type="Texture2D" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="1_5t87x"]
 [ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_wfkdl"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ltbqe"]
+atlas = ExtResource("1_5t87x")
+region = Rect2(128, 0, 16, 16)
 
 [resource]
 script = ExtResource("1_wfkdl")
 id = &"carrot"
 display_name = "Carrot"
 description = "Prototype harvested carrot."
+icon = SubResource("AtlasTexture_ltbqe")
 category = 1
 max_stack = 20

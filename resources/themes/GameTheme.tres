@@ -83,6 +83,15 @@ border_width_bottom = 2
 border_color = Color(0.31764707, 0.19607843, 0.12156863, 1)
 anti_aliasing = false
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slotselected"]
+bg_color = Color(0.95686275, 0.8862745, 0.72156864, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.8980392, 0.72156864, 0.3019608, 1)
+anti_aliasing = false
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xl8xt"]
 bg_color = Color(0.95686275, 0.8862745, 0.72156864, 1)
 border_width_left = 2
@@ -144,6 +153,8 @@ Heading/font_sizes/font_size = 24
 Heading/fonts/font = ExtResource("1_o4lc6")
 InventorySlot/base_type = &"PanelContainer"
 InventorySlot/styles/panel = SubResource("StyleBoxFlat_53bml")
+InventorySlotSelected/base_type = &"PanelContainer"
+InventorySlotSelected/styles/panel = SubResource("StyleBoxFlat_slotselected")
 Label/colors/font_color = Color(0.31764707, 0.19607843, 0.12156863, 1)
 Label/font_sizes/font_size = 16
 Label/fonts/font = ExtResource("1_o4lc6")

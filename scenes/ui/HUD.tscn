@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_atyv1"]
 [ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_6ll6g"]
+[ext_resource type="PackedScene" path="res://scenes/items/InventorySlot.tscn" id="3_ig75s"]
+[ext_resource type="Script" path="res://scripts/items/inventory_slot.gd" id="4_4ed8p"]
 
 [node name="HUD" type="CanvasLayer" unique_id=721609938]
 layer = 10
@@ -12,6 +14,8 @@ layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2_6ll6g")
 
@@ -90,89 +94,106 @@ text = "100 g"
 
 [node name="BottomBar" type="HBoxContainer" parent="HUDRoot" unique_id=194349387]
 layout_mode = 0
-offset_left = 179.0
+offset_left = 164.0
 offset_top = 304.0
-offset_right = 461.0
+offset_right = 476.0
 offset_bottom = 352.0
 mouse_filter = 2
 
-[node name="ToolPanel" type="PanelContainer" parent="HUDRoot/BottomBar" unique_id=1927736329]
-custom_minimum_size = Vector2(150, 48)
+[node name="SelectedPanel" type="PanelContainer" parent="HUDRoot/BottomBar" unique_id=144609731]
+custom_minimum_size = Vector2(148, 48)
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"Card"
 
-[node name="ToolMargin" type="MarginContainer" parent="HUDRoot/BottomBar/ToolPanel" unique_id=894094055]
+[node name="SelectedMargin" type="MarginContainer" parent="HUDRoot/BottomBar/SelectedPanel" unique_id=1353806832]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="ToolRow" type="HBoxContainer" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin" unique_id=771344788]
+[node name="SelectedRow" type="HBoxContainer" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin" unique_id=1317059731]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="ToolSlot" type="PanelContainer" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow" unique_id=42383685]
-custom_minimum_size = Vector2(28, 28)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_type_variation = &"InventorySlot"
-
-[node name="Center" type="CenterContainer" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow/ToolSlot" unique_id=1735250925]
+[node name="SelectedBlock" type="VBoxContainer" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow" unique_id=60624434]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Key" type="Label" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow/ToolSlot/Center" unique_id=632141154]
-layout_mode = 2
-text = "1"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="ToolBlock" type="VBoxContainer" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow" unique_id=1090846211]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="ToolCaption" type="Label" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow/ToolBlock" unique_id=1976249910]
+[node name="SelectedCaption" type="Label" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow/SelectedBlock" unique_id=1928399550]
 layout_mode = 2
 theme_type_variation = &"Caption"
-text = "TOOL"
+text = "SELECTED"
 
-[node name="SelectedToolValue" type="Label" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow/ToolBlock" unique_id=594186430]
+[node name="SelectedToolValue" type="Label" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow/SelectedBlock" unique_id=2142997616]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Hoe"
 
-[node name="InventoryPanel" type="PanelContainer" parent="HUDRoot/BottomBar" unique_id=43548308]
-custom_minimum_size = Vector2(124, 48)
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"Card"
-
-[node name="InventoryMargin" type="MarginContainer" parent="HUDRoot/BottomBar/InventoryPanel" unique_id=1293921071]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="InventoryRow" type="HBoxContainer" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin" unique_id=1998103385]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="InventorySlot" type="PanelContainer" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin/InventoryRow" unique_id=852560421]
+[node name="InventoryHintSlot" type="PanelContainer" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow" unique_id=1167490871]
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 theme_type_variation = &"InventorySlot"
 
-[node name="Center" type="CenterContainer" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin/InventoryRow/InventorySlot" unique_id=837224194]
+[node name="Center" type="CenterContainer" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow/InventoryHintSlot" unique_id=625873880]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Key" type="Label" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin/InventoryRow/InventorySlot/Center" unique_id=1070347862]
+[node name="InventoryHint" type="Label" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow/InventoryHintSlot/Center" unique_id=496017587]
+unique_name_in_owner = true
 layout_mode = 2
 text = "I"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="InventoryHint" type="Label" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin/InventoryRow" unique_id=114057908]
-unique_name_in_owner = true
+[node name="HotbarPanel" type="PanelContainer" parent="HUDRoot/BottomBar" unique_id=1934989969]
+custom_minimum_size = Vector2(156, 48)
 layout_mode = 2
-text = "Inventory"
+mouse_filter = 2
+theme_type_variation = &"Card"
+
+[node name="HotbarMargin" type="MarginContainer" parent="HUDRoot/BottomBar/HotbarPanel" unique_id=1405743422]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HotbarRow" type="HBoxContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin" unique_id=1306203659]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="HotbarSlot0" type="PanelContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow" unique_id=260420582 instance=ExtResource("3_ig75s")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_4ed8p")
+slot_index = 0
+
+[node name="HotbarSlot1" type="PanelContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow" unique_id=1315705062 instance=ExtResource("3_ig75s")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_4ed8p")
+slot_index = 1
+
+[node name="HotbarSlot2" type="PanelContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow" unique_id=1187322919 instance=ExtResource("3_ig75s")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_4ed8p")
+slot_index = 2
+
+[node name="HotbarSlot3" type="PanelContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow" unique_id=911480474 instance=ExtResource("3_ig75s")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_4ed8p")
+slot_index = 3

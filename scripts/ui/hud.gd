@@ -5,10 +5,11 @@ extends CanvasLayer
 @export var placeholder_time: String = "6:00 AM"
 @export var placeholder_money: int = 100
 @export var placeholder_tool: String = "Hoe"
-@export var placeholder_inventory_hint: String = "Inventory"
+@export var placeholder_inventory_hint: String = "I"
 
 @export_group("Gameplay References")
 @export var inventory_path: NodePath = NodePath("../Farm/Player/PlayerInventory")
+@export var economy_path: NodePath = NodePath("../Farm/EconomyManager")
 
 @onready var _day_value: Label = %DayValue
 @onready var _time_value: Label = %TimeValue
@@ -16,12 +17,17 @@ extends CanvasLayer
 @onready var _selected_tool_value: Label = %SelectedToolValue
 @onready var _inventory_hint: Label = %InventoryHint
 
+var _hotbar_slots: Array[Node] = []
+var _economy: Node
+
 func _ready() -> void:
+	_find_hotbar_slots()
 	_connect_state_signals()
 	_connect_inventory_signals()
+	_connect_economy_signals()
 	set_day(placeholder_day)
 	set_time(placeholder_time)
-	set_money(placeholder_money)
+	set_money(_get_initial_money())
 	set_selected_tool(placeholder_tool)
 	set_inventory_hint(placeholder_inventory_hint)
 	_refresh_selected_from_inventory()
@@ -52,9 +58,7 @@ func _connect_state_signals() -> void:
 		SignalBus.inventory_updated.connect(_refresh_selected_from_inventory)
 
 func _connect_inventory_signals() -> void:
-	if inventory_path.is_empty():
-		return
-	var inventory := get_node_or_null(inventory_path)
+	var inventory := _get_inventory()
 	if inventory == null:
 		return
 	if inventory.has_signal("selected_slot_changed"):
@@ -66,22 +70,85 @@ func _connect_inventory_signals() -> void:
 		if not inventory.is_connected("inventory_changed", changed_callable):
 			inventory.connect("inventory_changed", changed_callable)
 
+func _connect_economy_signals() -> void:
+	_economy = get_node_or_null(economy_path) if not economy_path.is_empty() else null
+	if _economy != null and _economy.has_signal("money_changed"):
+		var money_callable := Callable(self, "set_money")
+		if not _economy.is_connected("money_changed", money_callable):
+			_economy.connect("money_changed", money_callable)
+
+func _get_initial_money() -> int:
+	if _economy != null and _economy.has_method("get_money"):
+		return int(_economy.call("get_money"))
+	if economy_path.is_empty():
+		return placeholder_money
+	var economy := get_node_or_null(economy_path)
+	if economy != null and economy.has_method("get_money"):
+		_economy = economy
+		return int(economy.call("get_money"))
+	return placeholder_money
+
 func _on_inventory_selected_slot_changed(_slot_index: int) -> void:
 	_refresh_selected_from_inventory()
 
 func _refresh_selected_from_inventory() -> void:
-	if inventory_path.is_empty():
+	var inventory := _get_inventory()
+	if inventory == null:
+		_refresh_hotbar(null, [], -1)
+		set_selected_tool(placeholder_tool)
 		return
-	var inventory := get_node_or_null(inventory_path)
-	if inventory == null or not inventory.has_method("get_selected_item_id"):
-		return
-	var item_id := StringName(inventory.call("get_selected_item_id"))
-	if item_id == &"":
-		set_selected_tool("None")
-		return
-	var display_name := str(item_id)
+
+	var selected_index := -1
+	var hotbar_snapshot: Array = []
+	var selected_item_id: StringName = &""
+	var selected_count := 0
+	var selected_definition = null
+	if inventory.has_method("get_hotbar_snapshot"):
+		hotbar_snapshot = inventory.call("get_hotbar_snapshot")
+	if inventory.has_method("get_selected_slot_index"):
+		selected_index = int(inventory.call("get_selected_slot_index"))
+	if inventory.has_method("get_selected_item_id"):
+		selected_item_id = StringName(inventory.call("get_selected_item_id"))
+	if inventory.has_method("get_selected_count"):
+		selected_count = int(inventory.call("get_selected_count"))
 	if inventory.has_method("get_selected_item"):
-		var selected_item = inventory.call("get_selected_item")
-		if selected_item != null:
-			display_name = str(selected_item.display_name)
-	set_selected_tool(display_name)
+		selected_definition = inventory.call("get_selected_item")
+
+	_refresh_hotbar(inventory, hotbar_snapshot, selected_index)
+
+	if selected_item_id == &"" or selected_definition == null:
+		set_selected_tool("None" if selected_item_id == &"" else str(selected_item_id))
+		return
+	var display_text := str(selected_definition.display_name)
+	if selected_count > 1:
+		display_text += " ×%d" % selected_count
+	set_selected_tool(display_text)
+
+func _refresh_hotbar(inventory: Node, hotbar_snapshot: Array, selected_index: int) -> void:
+	if _hotbar_slots.is_empty():
+		_find_hotbar_slots()
+	var database = inventory.get("database") if inventory != null else null
+	for index in _hotbar_slots.size():
+		var slot_node := _hotbar_slots[index]
+		var snapshot: Dictionary = {"item_id": &"", "quantity": 0}
+		if index < hotbar_snapshot.size() and hotbar_snapshot[index] is Dictionary:
+			snapshot = hotbar_snapshot[index]
+		var item_id := StringName(snapshot.get("item_id", &""))
+		var definition = null
+		if database != null and database.has_method("get_item"):
+			definition = database.call("get_item", item_id)
+		slot_node.call("set_slot", snapshot, definition, index == selected_index, str(index + 1))
+
+func _find_hotbar_slots() -> void:
+	_hotbar_slots.clear()
+	var row := get_node_or_null("HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow") as Node
+	if row == null:
+		return
+	for child in row.get_children():
+		if child.has_method("set_slot"):
+			_hotbar_slots.append(child)
+
+func _get_inventory() -> Node:
+	if inventory_path.is_empty():
+		return null
+	return get_node_or_null(inventory_path)

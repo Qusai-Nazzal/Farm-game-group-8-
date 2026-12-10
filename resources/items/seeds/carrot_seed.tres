@@ -1,11 +1,17 @@
 [gd_resource type="Resource" script_class="ItemDefinition" format=3]
 
+[ext_resource type="Texture2D" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="1_gbuft"]
 [ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_uo1gk"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_c5nsj"]
+atlas = ExtResource("1_gbuft")
+region = Rect2(144, 0, 16, 16)
 
 [resource]
 script = ExtResource("1_uo1gk")
 id = &"carrot_seed"
 display_name = "Carrot Seeds"
 description = "Prototype carrot seeds. Plant on tilled soil."
+icon = SubResource("AtlasTexture_c5nsj")
 category = 0
 max_stack = 20
