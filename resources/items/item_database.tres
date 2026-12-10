@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDatabase" format=3]
+
+[ext_resource type="Script" path="res://scripts/farming/crop_data.gd" id="1_bhy12"]
+[ext_resource type="Resource" path="res://resources/crops/carrot.tres" id="2_lftp7"]
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="3_te67g"]
+[ext_resource type="Resource" path="res://resources/items/tools/hoe.tres" id="4_cyn4i"]
+[ext_resource type="Resource" path="res://resources/items/tools/watering_can.tres" id="5_keyoe"]
+[ext_resource type="Resource" path="res://resources/items/seeds/carrot_seed.tres" id="6_ro745"]
+[ext_resource type="Resource" path="res://resources/items/crops/carrot.tres" id="7_y0px8"]
+[ext_resource type="Script" path="res://scripts/items/item_database.gd" id="8_1iuyi"]
+
+[resource]
+script = ExtResource("8_1iuyi")
+items = Array[ExtResource("3_te67g")]([ExtResource("4_cyn4i"), ExtResource("5_keyoe"), ExtResource("6_ro745"), ExtResource("7_y0px8")])
+crops = Array[ExtResource("1_bhy12")]([ExtResource("2_lftp7")])

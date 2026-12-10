@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_qjugq"]
+
+[resource]
+script = ExtResource("1_qjugq")
+id = &"watering_can"
+display_name = "Watering Can"
+description = "Prototype tool: waters tilled soil."
+category = 2
+tool_type = 2

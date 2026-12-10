@@ -1,0 +1,245 @@
+class_name PlayerInventory
+extends Node
+
+signal inventory_changed
+signal selected_slot_changed(slot_index: int)
+
+const DEFAULT_SLOT_COUNT := 12
+const DEFAULT_HOTBAR_SLOT_COUNT := 4
+const STARTING_HOE_ID: StringName = &"hoe"
+const STARTING_WATERING_CAN_ID: StringName = &"watering_can"
+const STARTING_CARROT_SEED_ID: StringName = &"carrot_seed"
+const STARTING_CARROT_SEED_COUNT := 5
+
+@export var database: ItemDatabase
+@export var slot_count: int = DEFAULT_SLOT_COUNT
+@export var hotbar_slot_count: int = DEFAULT_HOTBAR_SLOT_COUNT
+
+var _slots: Array[Dictionary] = []
+var _selected_slot: int = 0
+
+func _init() -> void:
+	_ensure_slots()
+
+func configure(new_database: ItemDatabase, new_slot_count: int = DEFAULT_SLOT_COUNT, new_hotbar_slot_count: int = DEFAULT_HOTBAR_SLOT_COUNT) -> void:
+	database = new_database
+	slot_count = maxi(1, new_slot_count)
+	hotbar_slot_count = clampi(new_hotbar_slot_count, 1, slot_count)
+	_ensure_slots()
+	_selected_slot = clampi(_selected_slot, 0, slot_count - 1)
+
+func clear() -> void:
+	_ensure_slots()
+	for index in _slots.size():
+		_slots[index] = _empty_slot()
+	_selected_slot = 0
+	_emit_inventory_changed()
+
+func populate_starting_inventory() -> void:
+	clear()
+	add_item(STARTING_HOE_ID, 1)
+	add_item(STARTING_WATERING_CAN_ID, 1)
+	add_item(STARTING_CARROT_SEED_ID, STARTING_CARROT_SEED_COUNT)
+	select_slot(0)
+
+func add_item(item_id: StringName, quantity: int = 1) -> int:
+	if quantity <= 0:
+		return 0
+	var max_stack := _get_max_stack(item_id)
+	if max_stack <= 0:
+		return 0
+
+	_ensure_slots()
+	var remaining := quantity
+	for index in _slots.size():
+		if remaining <= 0:
+			break
+		var slot := _slots[index]
+		if StringName(slot.get("item_id", &"")) == item_id:
+			var current_quantity := int(slot.get("quantity", 0))
+			if current_quantity > 0 and current_quantity < max_stack:
+				var added := mini(remaining, max_stack - current_quantity)
+				slot["quantity"] = current_quantity + added
+				_slots[index] = slot
+				remaining -= added
+
+	for index in _slots.size():
+		if remaining <= 0:
+			break
+		var slot := _slots[index]
+		if int(slot.get("quantity", 0)) <= 0:
+			var added := mini(remaining, max_stack)
+			slot["item_id"] = item_id
+			slot["quantity"] = added
+			_slots[index] = slot
+			remaining -= added
+
+	var added_total := quantity - remaining
+	if added_total > 0:
+		_emit_inventory_changed()
+	return added_total
+
+func remove_item(item_id: StringName, quantity: int = 1) -> bool:
+	if quantity <= 0 or get_count(item_id) < quantity:
+		return false
+
+	var remaining := quantity
+	for index in _slots.size():
+		if remaining <= 0:
+			break
+		var slot := _slots[index]
+		if StringName(slot.get("item_id", &"")) != item_id:
+			continue
+		var current_quantity := int(slot.get("quantity", 0))
+		if current_quantity <= 0:
+			continue
+		var removed := mini(remaining, current_quantity)
+		var new_quantity := current_quantity - removed
+		if new_quantity <= 0:
+			slot = _empty_slot()
+		else:
+			slot["quantity"] = new_quantity
+		_slots[index] = slot
+		remaining -= removed
+
+	_emit_inventory_changed()
+	return true
+
+func get_count(item_id: StringName) -> int:
+	_ensure_slots()
+	var total := 0
+	for slot in _slots:
+		if StringName(slot.get("item_id", &"")) == item_id:
+			total += int(slot.get("quantity", 0))
+	return total
+
+func has_item(item_id: StringName, quantity: int = 1) -> bool:
+	return quantity > 0 and get_count(item_id) >= quantity
+
+func get_slot(index: int) -> Dictionary:
+	_ensure_slots()
+	if index < 0 or index >= _slots.size():
+		return _empty_slot()
+	return (_slots[index] as Dictionary).duplicate()
+
+func get_slots_snapshot() -> Array[Dictionary]:
+	_ensure_slots()
+	var snapshot: Array[Dictionary] = []
+	for slot in _slots:
+		snapshot.append((slot as Dictionary).duplicate())
+	return snapshot
+
+func get_hotbar_snapshot() -> Array[Dictionary]:
+	_ensure_slots()
+	var snapshot: Array[Dictionary] = []
+	for index in mini(hotbar_slot_count, _slots.size()):
+		snapshot.append((_slots[index] as Dictionary).duplicate())
+	return snapshot
+
+func select_slot(index: int) -> bool:
+	_ensure_slots()
+	if index < 0 or index >= slot_count:
+		return false
+	_selected_slot = index
+	selected_slot_changed.emit(_selected_slot)
+	return true
+
+func select_hotbar_slot(hotbar_index: int) -> bool:
+	if hotbar_index < 0 or hotbar_index >= hotbar_slot_count:
+		return false
+	return select_slot(hotbar_index)
+
+func cycle_selected_hotbar_slot(direction: int = 1) -> void:
+	if hotbar_slot_count <= 0:
+		return
+	var next_index := wrapi(_selected_slot + signi(direction), 0, hotbar_slot_count)
+	select_slot(next_index)
+
+func get_selected_slot_index() -> int:
+	_ensure_slots()
+	return _selected_slot
+
+func get_selected_item_id() -> StringName:
+	var slot := get_slot(_selected_slot)
+	return StringName(slot.get("item_id", &""))
+
+func get_selected_count() -> int:
+	var slot := get_slot(_selected_slot)
+	return int(slot.get("quantity", 0))
+
+func get_selected_item() -> ItemDefinition:
+	if database == null:
+		return null
+	return database.get_item(get_selected_item_id())
+
+func get_snapshot() -> Dictionary:
+	_ensure_slots()
+	var slots: Array = []
+	for slot in _slots:
+		var copy := (slot as Dictionary).duplicate()
+		copy["item_id"] = str(StringName(copy.get("item_id", &"")))
+		slots.append(copy)
+	return {
+		"slot_count": slot_count,
+		"hotbar_slot_count": hotbar_slot_count,
+		"selected_slot": _selected_slot,
+		"slots": slots,
+	}
+
+func load_snapshot(snapshot: Dictionary) -> bool:
+	var serialized_slots = snapshot.get("slots", null)
+	if not (serialized_slots is Array):
+		return false
+
+	slot_count = maxi(1, int(snapshot.get("slot_count", slot_count)))
+	hotbar_slot_count = clampi(int(snapshot.get("hotbar_slot_count", hotbar_slot_count)), 1, slot_count)
+	clear()
+	var slots_to_load: Array = serialized_slots
+	for index in mini(slots_to_load.size(), slot_count):
+		var serialized = slots_to_load[index]
+		if not (serialized is Dictionary):
+			continue
+		var item_id := StringName(str(serialized.get("item_id", "")))
+		var quantity := int(serialized.get("quantity", 0))
+		var max_stack := _get_max_stack(item_id)
+		if item_id == &"" or quantity <= 0 or max_stack <= 0:
+			continue
+		_slots[index] = {
+			"item_id": item_id,
+			"quantity": mini(quantity, max_stack),
+		}
+
+	_selected_slot = clampi(int(snapshot.get("selected_slot", 0)), 0, slot_count - 1)
+	_emit_inventory_changed()
+	selected_slot_changed.emit(_selected_slot)
+	return true
+
+func _ensure_slots() -> void:
+	slot_count = maxi(1, slot_count)
+	hotbar_slot_count = clampi(hotbar_slot_count, 1, slot_count)
+	while _slots.size() < slot_count:
+		_slots.append(_empty_slot())
+	if _slots.size() > slot_count:
+		_slots.resize(slot_count)
+	_selected_slot = clampi(_selected_slot, 0, slot_count - 1)
+
+func _empty_slot() -> Dictionary:
+	return {
+		"item_id": &"",
+		"quantity": 0,
+	}
+
+func _get_max_stack(item_id: StringName) -> int:
+	if database == null or item_id == &"":
+		return 0
+	var definition := database.get_item(item_id)
+	if definition == null:
+		return 0
+	return maxi(0, definition.max_stack)
+
+func _emit_inventory_changed() -> void:
+	inventory_changed.emit()
+	if is_inside_tree():
+		var signal_bus := get_tree().root.get_node_or_null("SignalBus")
+		if signal_bus != null and signal_bus.has_signal("inventory_updated"):
+			signal_bus.emit_signal("inventory_updated")
