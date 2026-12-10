@@ -10,6 +10,7 @@ extends CanvasLayer
 @export_group("Gameplay References")
 @export var inventory_path: NodePath = NodePath("../Farm/Player/PlayerInventory")
 @export var economy_path: NodePath = NodePath("../Farm/EconomyManager")
+@export var day_cycle_path: NodePath = NodePath("../Farm/DayCycleManager")
 
 @onready var _day_value: Label = %DayValue
 @onready var _time_value: Label = %TimeValue
@@ -19,14 +20,15 @@ extends CanvasLayer
 
 var _hotbar_slots: Array[Node] = []
 var _economy: Node
+var _day_cycle: Node
 
 func _ready() -> void:
 	_find_hotbar_slots()
 	_connect_state_signals()
 	_connect_inventory_signals()
 	_connect_economy_signals()
-	set_day(placeholder_day)
-	set_time(placeholder_time)
+	set_day(_get_initial_day())
+	set_time(_get_initial_time_string())
 	set_money(_get_initial_money())
 	set_selected_tool(placeholder_tool)
 	set_inventory_hint(placeholder_inventory_hint)
@@ -87,6 +89,23 @@ func _get_initial_money() -> int:
 		_economy = economy
 		return int(economy.call("get_money"))
 	return placeholder_money
+
+func _get_initial_day() -> int:
+	var day_cycle := _resolve_day_cycle()
+	if day_cycle != null and day_cycle.has_method("get_day"):
+		return int(day_cycle.call("get_day"))
+	return placeholder_day
+
+func _get_initial_time_string() -> String:
+	var day_cycle := _resolve_day_cycle()
+	if day_cycle != null and day_cycle.has_method("get_time_string"):
+		return str(day_cycle.call("get_time_string"))
+	return placeholder_time
+
+func _resolve_day_cycle() -> Node:
+	if _day_cycle == null and not day_cycle_path.is_empty():
+		_day_cycle = get_node_or_null(day_cycle_path)
+	return _day_cycle
 
 func _on_inventory_selected_slot_changed(_slot_index: int) -> void:
 	_refresh_selected_from_inventory()
