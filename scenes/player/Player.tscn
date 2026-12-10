@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_4kuee"]
 [ext_resource type="Texture2D" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="2_524rm"]
 [ext_resource type="Script" path="res://scripts/player/player_animation.gd" id="3_tpg5x"]
+[ext_resource type="Script" path="res://scripts/player/player_inventory.gd" id="4_pinv"]
+[ext_resource type="ItemDatabase" path="res://resources/items/item_database.tres" id="5_idb"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_c3xxp"]
 atlas = ExtResource("2_524rm")
@@ -99,3 +101,10 @@ script = ExtResource("3_tpg5x")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1319316551]
 position = Vector2(0, -3)
 shape = SubResource("RectangleShape2D_v42im")
+
+[node name="PlayerInventory" type="Node" parent="." unique_id=2100000005]
+script = ExtResource("4_pinv")
+database = ExtResource("5_idb")
+slot_count = 12
+hotbar_slot_count = 4
+populate_starting_inventory_on_ready = true

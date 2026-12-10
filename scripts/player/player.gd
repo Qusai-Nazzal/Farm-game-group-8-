@@ -19,10 +19,19 @@ enum Facing { DOWN, UP, LEFT, RIGHT }
 @export var move_left_action: StringName = &"move_left"
 @export var move_right_action: StringName = &"move_right"
 @export var interact_action: StringName = &"interact"
+@export var use_tool_action: StringName = &"use_tool"
+
+@export_group("Farming Interaction")
+@export var farming_manager_path: NodePath = NodePath("../FarmingManager")
 
 var _facing: StringName = &"down"
+var _inventory: PlayerInventory
+var _farming_manager: FarmingManager
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
+
+func _ready() -> void:
+	_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
 
 func _physics_process(delta: float) -> void:
 	var input_vector := _read_movement_input() if input_enabled else Vector2.ZERO
@@ -40,12 +49,52 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
 		return
+	if _try_select_hotbar(event):
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(use_tool_action):
+		_use_selected_item_on_target()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(interact_action):
+		if _try_harvest_target():
+			get_viewport().set_input_as_handled()
+			return
 		interaction_requested.emit()
 		get_viewport().set_input_as_handled()
 
 func _read_movement_input() -> Vector2:
 	return Input.get_vector(move_left_action, move_right_action, move_up_action, move_down_action)
+
+func _try_select_hotbar(event: InputEvent) -> bool:
+	if _inventory == null:
+		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+	if _inventory == null:
+		return false
+	for hotbar_index in 4:
+		var action := StringName("select_hotbar_%d" % (hotbar_index + 1))
+		if event.is_action_pressed(action):
+			return _inventory.select_hotbar_slot(hotbar_index)
+	return false
+
+func _use_selected_item_on_target() -> bool:
+	var manager := _get_farming_manager()
+	if manager == null or _inventory == null:
+		return false
+	var cell := manager.get_target_cell(self)
+	return manager.apply_selected_item(self, cell, _inventory) == FarmingManager.Result.OK
+
+func _try_harvest_target() -> bool:
+	var manager := _get_farming_manager()
+	if manager == null or _inventory == null:
+		return false
+	var cell := manager.get_target_cell(self)
+	return manager.harvest_cell(self, cell, _inventory) == FarmingManager.Result.OK
+
+func _get_farming_manager() -> FarmingManager:
+	if _farming_manager == null:
+		_farming_manager = get_node_or_null(farming_manager_path) as FarmingManager
+	return _farming_manager
 
 func _set_facing_from_vector(input_vector: Vector2) -> void:
 	var next_facing := _facing

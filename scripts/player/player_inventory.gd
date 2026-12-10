@@ -14,12 +14,17 @@ const STARTING_CARROT_SEED_COUNT := 5
 @export var database: ItemDatabase
 @export var slot_count: int = DEFAULT_SLOT_COUNT
 @export var hotbar_slot_count: int = DEFAULT_HOTBAR_SLOT_COUNT
+@export var populate_starting_inventory_on_ready: bool = false
 
 var _slots: Array[Dictionary] = []
 var _selected_slot: int = 0
 
 func _init() -> void:
 	_ensure_slots()
+
+func _ready() -> void:
+	if populate_starting_inventory_on_ready:
+		populate_starting_inventory()
 
 func configure(new_database: ItemDatabase, new_slot_count: int = DEFAULT_SLOT_COUNT, new_hotbar_slot_count: int = DEFAULT_HOTBAR_SLOT_COUNT) -> void:
 	database = new_database
