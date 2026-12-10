@@ -1,0 +1,177 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_atyv1"]
+[ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_6ll6g"]
+
+[node name="HUD" type="CanvasLayer" unique_id=721609938]
+layer = 10
+script = ExtResource("1_atyv1")
+
+[node name="HUDRoot" type="Control" parent="." unique_id=700846006]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("2_6ll6g")
+
+[node name="StatusPanel" type="PanelContainer" parent="HUDRoot" unique_id=2059254988]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 128.0
+offset_bottom = 56.0
+mouse_filter = 2
+theme_type_variation = &"Card"
+
+[node name="StatusMargin" type="MarginContainer" parent="HUDRoot/StatusPanel" unique_id=1611670208]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="StatusRow" type="HBoxContainer" parent="HUDRoot/StatusPanel/StatusMargin" unique_id=632255442]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="DayBlock" type="VBoxContainer" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow" unique_id=272585998]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="DayCaption" type="Label" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow/DayBlock" unique_id=1717369661]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "DAY"
+
+[node name="DayValue" type="Label" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow/DayBlock" unique_id=1062425142]
+unique_name_in_owner = true
+layout_mode = 2
+text = "1"
+
+[node name="TimeBlock" type="VBoxContainer" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow" unique_id=187061963]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TimeCaption" type="Label" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow/TimeBlock" unique_id=375308377]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "TIME"
+
+[node name="TimeValue" type="Label" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow/TimeBlock" unique_id=2020109886]
+unique_name_in_owner = true
+layout_mode = 2
+text = "6:00 AM"
+
+[node name="MoneyPanel" type="PanelContainer" parent="HUDRoot" unique_id=2075316503]
+layout_mode = 0
+offset_left = 536.0
+offset_top = 8.0
+offset_right = 632.0
+offset_bottom = 56.0
+mouse_filter = 2
+theme_type_variation = &"Card"
+
+[node name="MoneyMargin" type="MarginContainer" parent="HUDRoot/MoneyPanel" unique_id=309188546]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="MoneyBlock" type="VBoxContainer" parent="HUDRoot/MoneyPanel/MoneyMargin" unique_id=866603441]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="MoneyCaption" type="Label" parent="HUDRoot/MoneyPanel/MoneyMargin/MoneyBlock" unique_id=1644912156]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "MONEY"
+
+[node name="MoneyValue" type="Label" parent="HUDRoot/MoneyPanel/MoneyMargin/MoneyBlock" unique_id=1706481322]
+unique_name_in_owner = true
+layout_mode = 2
+text = "100 g"
+
+[node name="BottomBar" type="HBoxContainer" parent="HUDRoot" unique_id=194349387]
+layout_mode = 0
+offset_left = 179.0
+offset_top = 304.0
+offset_right = 461.0
+offset_bottom = 352.0
+mouse_filter = 2
+
+[node name="ToolPanel" type="PanelContainer" parent="HUDRoot/BottomBar" unique_id=1927736329]
+custom_minimum_size = Vector2(150, 48)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"Card"
+
+[node name="ToolMargin" type="MarginContainer" parent="HUDRoot/BottomBar/ToolPanel" unique_id=894094055]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ToolRow" type="HBoxContainer" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin" unique_id=771344788]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ToolSlot" type="PanelContainer" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow" unique_id=42383685]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+
+[node name="Center" type="CenterContainer" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow/ToolSlot" unique_id=1735250925]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" type="Label" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow/ToolSlot/Center" unique_id=632141154]
+layout_mode = 2
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ToolBlock" type="VBoxContainer" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow" unique_id=1090846211]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ToolCaption" type="Label" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow/ToolBlock" unique_id=1976249910]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "TOOL"
+
+[node name="SelectedToolValue" type="Label" parent="HUDRoot/BottomBar/ToolPanel/ToolMargin/ToolRow/ToolBlock" unique_id=594186430]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Hoe"
+
+[node name="InventoryPanel" type="PanelContainer" parent="HUDRoot/BottomBar" unique_id=43548308]
+custom_minimum_size = Vector2(124, 48)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"Card"
+
+[node name="InventoryMargin" type="MarginContainer" parent="HUDRoot/BottomBar/InventoryPanel" unique_id=1293921071]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="InventoryRow" type="HBoxContainer" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin" unique_id=1998103385]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="InventorySlot" type="PanelContainer" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin/InventoryRow" unique_id=852560421]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+
+[node name="Center" type="CenterContainer" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin/InventoryRow/InventorySlot" unique_id=837224194]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" type="Label" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin/InventoryRow/InventorySlot/Center" unique_id=1070347862]
+layout_mode = 2
+text = "I"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="InventoryHint" type="Label" parent="HUDRoot/BottomBar/InventoryPanel/InventoryMargin/InventoryRow" unique_id=114057908]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Inventory"

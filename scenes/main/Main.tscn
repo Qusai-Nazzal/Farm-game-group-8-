@@ -1,17 +1,13 @@
-[gd_scene load_steps=1 format=3]
+[gd_scene format=3]
 
-[node name="Main" type="Node2D"]
+[ext_resource type="PackedScene" path="res://scenes/world/Farm.tscn" id="1_q24mn"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="2_gyg6b"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="3_dc040"]
 
-[node name="Background" type="ColorRect" parent="."]
-offset_right = 640.0
-offset_bottom = 360.0
-color = Color(0.956863, 0.886275, 0.721569, 1)
+[node name="Main" type="Node2D" unique_id=289361675]
 
-[node name="Title" type="Label" parent="."]
-offset_left = 20.0
-offset_top = 150.0
-offset_right = 620.0
-offset_bottom = 210.0
-text = "Farm Game\nPhase 1 baseline"
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="Farm" type="Node2D" parent="." unique_id=1535862818 instance=ExtResource("1_q24mn")]
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=721609938 instance=ExtResource("2_gyg6b")]
+layer = 10
+script = ExtResource("3_dc040")
