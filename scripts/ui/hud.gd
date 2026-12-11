@@ -11,28 +11,34 @@ extends CanvasLayer
 @export var inventory_path: NodePath = NodePath("../Farm/Player/PlayerInventory")
 @export var economy_path: NodePath = NodePath("../Farm/EconomyManager")
 @export var day_cycle_path: NodePath = NodePath("../Farm/DayCycleManager")
+@export var objective_manager_path: NodePath = NodePath("../Farm/ObjectiveManager")
 
 @onready var _day_value: Label = %DayValue
 @onready var _time_value: Label = %TimeValue
 @onready var _money_value: Label = %MoneyValue
 @onready var _selected_tool_value: Label = %SelectedToolValue
 @onready var _inventory_hint: Label = %InventoryHint
+@onready var _objective_caption: Label = %ObjectiveCaption
+@onready var _objective_label: Label = %ObjectiveLabel
 
 var _hotbar_slots: Array[Node] = []
 var _economy: Node
 var _day_cycle: Node
+var _objective_manager: Node
 
 func _ready() -> void:
 	_find_hotbar_slots()
 	_connect_state_signals()
 	_connect_inventory_signals()
 	_connect_economy_signals()
+	_connect_objective_signals()
 	set_day(_get_initial_day())
 	set_time(_get_initial_time_string())
 	set_money(_get_initial_money())
 	set_selected_tool(placeholder_tool)
 	set_inventory_hint(placeholder_inventory_hint)
 	_refresh_selected_from_inventory()
+	_sync_objective_from_manager()
 
 func set_day(value: int) -> void:
 	_day_value.text = str(value)
@@ -106,6 +112,50 @@ func _resolve_day_cycle() -> Node:
 	if _day_cycle == null and not day_cycle_path.is_empty():
 		_day_cycle = get_node_or_null(day_cycle_path)
 	return _day_cycle
+
+func _connect_objective_signals() -> void:
+	var manager := _resolve_objective_manager()
+	if manager == null:
+		return
+	if manager.has_signal("objective_progress_changed"):
+		var progress_callable := Callable(self, "_on_objective_progress_changed")
+		if not manager.is_connected("objective_progress_changed", progress_callable):
+			manager.connect("objective_progress_changed", progress_callable)
+	if manager.has_signal("objective_completed"):
+		var completed_callable := Callable(self, "_on_objective_completed")
+		if not manager.is_connected("objective_completed", completed_callable):
+			manager.connect("objective_completed", completed_callable)
+
+func _resolve_objective_manager() -> Node:
+	if _objective_manager == null and not objective_manager_path.is_empty():
+		_objective_manager = get_node_or_null(objective_manager_path)
+	return _objective_manager
+
+func _sync_objective_from_manager() -> void:
+	var manager := _resolve_objective_manager()
+	if manager == null or not manager.has_method("get_progress_text"):
+		_objective_caption.text = "OBJECTIVE"
+		_objective_label.text = "Harvest crops: 0 / 5"
+		return
+	var progress_text := str(manager.call("get_progress_text"))
+	var completed := false
+	var reward_money := 0
+	if manager.has_method("is_completed"):
+		completed = bool(manager.call("is_completed"))
+	if manager.has_method("get_reward_money"):
+		reward_money = int(manager.call("get_reward_money"))
+	if completed:
+		_objective_caption.text = "OBJECTIVE COMPLETE"
+		_objective_label.text = "%s +%dg" % [progress_text, reward_money]
+	else:
+		_objective_caption.text = "OBJECTIVE"
+		_objective_label.text = progress_text
+
+func _on_objective_progress_changed(_objective_id: StringName, _current: int, _target: int) -> void:
+	_sync_objective_from_manager()
+
+func _on_objective_completed(_objective_id: StringName, _reward_money: int) -> void:
+	_sync_objective_from_manager()
 
 func _on_inventory_selected_slot_changed(_slot_index: int) -> void:
 	_refresh_selected_from_inventory()

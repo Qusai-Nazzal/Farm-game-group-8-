@@ -1,0 +1,99 @@
+class_name ObjectiveManager
+extends Node
+
+signal objective_progress_changed(objective_id: StringName, current: int, target: int)
+signal objective_completed(objective_id: StringName, reward_money: int)
+
+@export var definition: ObjectiveDefinition
+@export var farming_manager_path: NodePath = NodePath("../FarmingManager")
+
+var _progress: int = 0
+var _completed: bool = false
+var _reward_claimed: bool = false
+var _farming_manager: FarmingManager
+
+func _ready() -> void:
+	_connect_farming_manager()
+
+func get_progress() -> int:
+	return _progress
+
+func get_target_count() -> int:
+	return definition.target_count if definition != null else 0
+
+func get_reward_money() -> int:
+	return definition.reward_money if definition != null else 0
+
+func get_objective_id() -> StringName:
+	return definition.objective_id if definition != null else &""
+
+func is_completed() -> bool:
+	return _completed
+
+func is_reward_claimed() -> bool:
+	return _reward_claimed
+
+func get_progress_text() -> String:
+	if definition == null:
+		return "No objective"
+	return "%s: %d / %d" % [definition.display_name, _progress, get_target_count()]
+
+func get_snapshot() -> Dictionary:
+	return {
+		"objective_id": str(get_objective_id()),
+		"display_name": definition.display_name if definition != null else "",
+		"progress": _progress,
+		"target": get_target_count(),
+		"completed": _completed,
+		"reward_claimed": _reward_claimed,
+		"reward_money": get_reward_money(),
+		"progress_text": get_progress_text(),
+	}
+
+func _on_crop_harvested(_cell: Vector2i, crop_id: StringName, _yield_item_id: StringName, _quantity: int) -> void:
+	if definition == null or not definition.is_valid():
+		return
+	if _reward_claimed:
+		return
+	if not definition.matches_crop(crop_id):
+		return
+
+	if _completed:
+		_attempt_reward_grant()
+		return
+
+	_progress = mini(_progress + 1, definition.target_count)
+	objective_progress_changed.emit(definition.objective_id, _progress, definition.target_count)
+
+	if _progress >= definition.target_count:
+		_completed = true
+		_attempt_reward_grant()
+
+func _attempt_reward_grant() -> void:
+	if _reward_claimed or definition == null:
+		return
+	_reward_claimed = true
+	var manager := _get_farming_manager()
+	var granted := false
+	if manager != null:
+		granted = manager.earn_money(definition.reward_money)
+	if granted:
+		objective_completed.emit(definition.objective_id, definition.reward_money)
+	else:
+		_reward_claimed = false
+
+func _connect_farming_manager() -> void:
+	var manager := _get_farming_manager()
+	if manager != null and manager.has_signal("crop_harvested"):
+		var callable := Callable(self, "_on_crop_harvested")
+		if not manager.is_connected("crop_harvested", callable):
+			manager.connect("crop_harvested", callable)
+
+func _get_farming_manager() -> FarmingManager:
+	if _farming_manager == null and is_inside_tree():
+		_farming_manager = get_node_or_null(farming_manager_path) as FarmingManager
+		if _farming_manager != null and _farming_manager.has_signal("crop_harvested"):
+			var callable := Callable(self, "_on_crop_harvested")
+			if not _farming_manager.is_connected("crop_harvested", callable):
+				_farming_manager.connect("crop_harvested", callable)
+	return _farming_manager

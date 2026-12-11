@@ -4,6 +4,7 @@ extends Node
 signal cell_changed(cell: Vector2i)
 signal action_completed(action: StringName, cell: Vector2i)
 signal action_failed(action: StringName, cell: Vector2i, reason: int)
+signal crop_harvested(cell: Vector2i, crop_id: StringName, yield_item_id: StringName, quantity: int)
 
 enum Result {
 	OK,
@@ -167,6 +168,7 @@ func harvest_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null
 	if grid_result != FarmGrid.Result.OK:
 		resolved_inventory.load_snapshot(snapshot)
 		return _fail(ACTION_HARVEST, cell, int(grid_result))
+	crop_harvested.emit(cell, crop_id, definition.yield_item_id, definition.yield_count)
 	return _complete(ACTION_HARVEST, cell)
 
 func apply_selected_item(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:

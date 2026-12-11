@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://scripts/systems/economy_manager.gd" id="9_econ"]
 [ext_resource type="Script" path="res://scripts/farming/farm_visualizer.gd" id="10_fvis"]
 [ext_resource type="Script" path="res://scripts/systems/time_manager.gd" id="11_dayc"]
+[ext_resource type="Script" path="res://scripts/systems/quest_manager.gd" id="12_objmgr"]
+[ext_resource type="ObjectiveDefinition" path="res://resources/objectives/harvest_crops.tres" id="13_objdef"]
 
 [node name="Farm" type="Node2D" unique_id=1535862818]
 
@@ -50,6 +52,10 @@ script = ExtResource("8_fmgr")
 
 [node name="DayCycleManager" type="Node" parent="." unique_id=2100000007]
 script = ExtResource("11_dayc")
+
+[node name="ObjectiveManager" type="Node" parent="." unique_id=2100000009]
+script = ExtResource("12_objmgr")
+definition = ExtResource("13_objdef")
 
 [node name="FarmVisualizer" type="Node" parent="." unique_id=2100000004]
 script = ExtResource("10_fvis")
