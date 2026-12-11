@@ -1,0 +1,155 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/shop_menu.gd" id="1_34qjv"]
+[ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_hadpg"]
+[ext_resource type="PackedScene" path="res://scenes/items/InventorySlot.tscn" id="3_01ee1"]
+[ext_resource type="Script" path="res://scripts/items/inventory_slot.gd" id="4_mmvtb"]
+
+[node name="ShopMenu" type="CanvasLayer" unique_id=325407816]
+layer = 12
+visible = false
+script = ExtResource("1_34qjv")
+
+[node name="Root" type="Control" parent="." unique_id=1428261329]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("2_hadpg")
+
+[node name="Dim" type="ColorRect" parent="Root" unique_id=1237535272]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.12, 0.08, 0.05, 0.35)
+
+[node name="Panel" type="PanelContainer" parent="Root" unique_id=1344456611]
+layout_mode = 0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -112.0
+offset_right = 160.0
+offset_bottom = 112.0
+theme_type_variation = &"Card"
+
+[node name="Margin" type="MarginContainer" parent="Root/Panel" unique_id=1610231547]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Body" type="VBoxContainer" parent="Root/Panel/Margin" unique_id=2089338182]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="Root/Panel/Margin/Body" unique_id=981311653]
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Shop"
+horizontal_alignment = 1
+
+[node name="MoneyRow" type="HBoxContainer" parent="Root/Panel/Margin/Body" unique_id=459445366]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="MoneyCaption" type="Label" parent="Root/Panel/Margin/Body/MoneyRow" unique_id=697953674]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "MONEY"
+
+[node name="MoneyValue" type="Label" parent="Root/Panel/Margin/Body/MoneyRow" unique_id=1335897126]
+unique_name_in_owner = true
+layout_mode = 2
+text = "100 g"
+
+[node name="SeedRow" type="HBoxContainer" parent="Root/Panel/Margin/Body" unique_id=1466531262]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="SeedSlot" type="PanelContainer" parent="Root/Panel/Margin/Body/SeedRow" unique_id=2053953007 instance=ExtResource("3_01ee1")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_mmvtb")
+
+[node name="Info" type="VBoxContainer" parent="Root/Panel/Margin/Body/SeedRow" unique_id=1998798456]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="SeedNameLabel" type="Label" parent="Root/Panel/Margin/Body/SeedRow/Info" unique_id=91784051]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Carrot Seeds"
+
+[node name="SeedDetailLabel" type="Label" parent="Root/Panel/Margin/Body/SeedRow/Info" unique_id=466626228]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Owned: 5 • 10g"
+
+[node name="BuySeedButton" type="Button" parent="Root/Panel/Margin/Body/SeedRow" unique_id=1680897940]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 32)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "Buy 1"
+
+[node name="CarrotRow" type="HBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2049206259]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="CarrotSlot" type="PanelContainer" parent="Root/Panel/Margin/Body/CarrotRow" unique_id=516822914 instance=ExtResource("3_01ee1")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_mmvtb")
+
+[node name="Info" type="VBoxContainer" parent="Root/Panel/Margin/Body/CarrotRow" unique_id=651298202]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="CarrotNameLabel" type="Label" parent="Root/Panel/Margin/Body/CarrotRow/Info" unique_id=243725798]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Carrot"
+
+[node name="CarrotDetailLabel" type="Label" parent="Root/Panel/Margin/Body/CarrotRow/Info" unique_id=1666877613]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Owned: 0 • 15g"
+
+[node name="SellCarrotButton" type="Button" parent="Root/Panel/Margin/Body/CarrotRow" unique_id=2134587673]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 32)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "Sell 1"
+
+[node name="FeedbackLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=313766871]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="HintLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=548703634]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "B / Esc close"
+horizontal_alignment = 1

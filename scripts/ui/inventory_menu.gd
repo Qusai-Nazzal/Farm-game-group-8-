@@ -28,11 +28,12 @@ func open_panel() -> void:
 	_set_player_input_enabled(false)
 	inventory_opened.emit()
 
-func close_panel() -> void:
+func close_panel(restore_player_input: bool = true) -> void:
 	if not visible:
 		return
 	visible = false
-	_set_player_input_enabled(true)
+	if restore_player_input:
+		_set_player_input_enabled(true)
 	inventory_closed.emit()
 
 func toggle_panel() -> void:
