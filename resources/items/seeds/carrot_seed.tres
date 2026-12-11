@@ -15,3 +15,4 @@ description = "Prototype carrot seeds. Plant on tilled soil."
 icon = SubResource("AtlasTexture_c5nsj")
 category = 0
 max_stack = 20
+buy_price = 10
