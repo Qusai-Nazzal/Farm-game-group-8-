@@ -10,6 +10,8 @@ var _confirming_new_game: bool = false
 @onready var _new_game_button: Button = %NewGameButton
 @onready var _continue_button: Button = %ContinueButton
 @onready var _quit_button: Button = %QuitButton
+@onready var _settings_button: Button = %SettingsButton
+@onready var _settings_panel: SettingsPanel = %SettingsPanel
 @onready var _confirm_new_game_button: Button = %ConfirmNewGameButton
 @onready var _cancel_new_game_button: Button = %CancelNewGameButton
 @onready var _feedback_label: Label = %FeedbackLabel
@@ -21,10 +23,17 @@ func _ready() -> void:
 	_set_feedback("")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _confirming_new_game and not _transitioning:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause_game"):
-			_cancel_confirmation()
-			get_viewport().set_input_as_handled()
+	if _transitioning:
+		return
+	if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause_game")):
+		return
+	if _settings_panel != null and _settings_panel.visible:
+		_show_root_view()
+		_set_feedback("")
+		get_viewport().set_input_as_handled()
+	elif _confirming_new_game:
+		_cancel_confirmation()
+		get_viewport().set_input_as_handled()
 
 func _on_new_game_pressed() -> void:
 	if _transitioning or _confirming_new_game:
@@ -45,6 +54,18 @@ func _on_continue_pressed() -> void:
 		return
 	_set_feedback("")
 	_start_game(true)
+
+func _on_settings_pressed() -> void:
+	if _transitioning or _confirming_new_game:
+		return
+	_set_feedback("")
+	_show_settings_view()
+
+func _on_settings_back_pressed() -> void:
+	if _transitioning:
+		return
+	_show_root_view()
+	_set_feedback("")
 
 func _on_quit_pressed() -> void:
 	if _transitioning:
@@ -87,6 +108,18 @@ func _show_root_view() -> void:
 		_root_view.visible = true
 	if _confirm_view != null:
 		_confirm_view.visible = false
+	if _settings_panel != null:
+		_settings_panel.visible = false
+
+func _show_settings_view() -> void:
+	_confirming_new_game = false
+	if _root_view != null:
+		_root_view.visible = false
+	if _confirm_view != null:
+		_confirm_view.visible = false
+	if _settings_panel != null:
+		_settings_panel.visible = true
+		_settings_panel.refresh()
 
 func _show_confirm_view() -> void:
 	if _root_view != null:
@@ -99,7 +132,7 @@ func _refresh_continue_button() -> void:
 		_continue_button.disabled = not SaveService.has_save_file()
 
 func _set_all_buttons_enabled(enabled: bool) -> void:
-	for button in [_continue_button, _new_game_button, _quit_button, _confirm_new_game_button, _cancel_new_game_button]:
+	for button in [_continue_button, _new_game_button, _settings_button, _quit_button, _confirm_new_game_button, _cancel_new_game_button]:
 		if button != null:
 			button.disabled = not enabled
 
@@ -114,6 +147,10 @@ func _connect_buttons() -> void:
 		_continue_button.pressed.connect(_on_continue_pressed)
 	if _quit_button != null and not _quit_button.pressed.is_connected(_on_quit_pressed):
 		_quit_button.pressed.connect(_on_quit_pressed)
+	if _settings_button != null and not _settings_button.pressed.is_connected(_on_settings_pressed):
+		_settings_button.pressed.connect(_on_settings_pressed)
+	if _settings_panel != null and not _settings_panel.back_pressed.is_connected(_on_settings_back_pressed):
+		_settings_panel.back_pressed.connect(_on_settings_back_pressed)
 	if _confirm_new_game_button != null and not _confirm_new_game_button.pressed.is_connected(_on_confirm_new_game_pressed):
 		_confirm_new_game_button.pressed.connect(_on_confirm_new_game_pressed)
 	if _cancel_new_game_button != null and not _cancel_new_game_button.pressed.is_connected(_on_cancel_new_game_pressed):

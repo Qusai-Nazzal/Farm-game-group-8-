@@ -22,6 +22,8 @@ var _confirming_return: bool = false
 @onready var _confirm_view: VBoxContainer = %ConfirmView
 @onready var _resume_button: Button = %ResumeButton
 @onready var _save_game_button: Button = %SaveGameButton
+@onready var _settings_button: Button = %SettingsButton
+@onready var _settings_panel: SettingsPanel = %SettingsPanel
 @onready var _return_button: Button = %ReturnToMenuButton
 @onready var _confirm_return_button: Button = %ConfirmReturnButton
 @onready var _cancel_return_button: Button = %CancelReturnButton
@@ -65,6 +67,11 @@ func is_open() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible:
+		if _settings_panel != null and _settings_panel.visible and event.is_action_pressed(close_action):
+			_show_root_view()
+			_set_feedback("")
+			get_viewport().set_input_as_handled()
+			return
 		if event.is_action_pressed(close_action):
 			if _confirming_return:
 				_cancel_confirmation()
@@ -96,6 +103,18 @@ func _on_save_game_pressed() -> void:
 	var saved := bool(save_service.call("save_game"))
 	_set_all_buttons_enabled(true)
 	_set_feedback("Game saved" if saved else "Could not save game")
+
+func _on_settings_pressed() -> void:
+	if not visible or _transitioning or _confirming_return:
+		return
+	_set_feedback("")
+	_show_settings_view()
+
+func _on_settings_back_pressed() -> void:
+	if _transitioning:
+		return
+	_show_root_view()
+	_set_feedback("")
 
 func _on_return_pressed() -> void:
 	if not visible or _transitioning:
@@ -131,6 +150,18 @@ func _show_root_view() -> void:
 		_root_view.visible = true
 	if _confirm_view != null:
 		_confirm_view.visible = false
+	if _settings_panel != null:
+		_settings_panel.visible = false
+
+func _show_settings_view() -> void:
+	_confirming_return = false
+	if _root_view != null:
+		_root_view.visible = false
+	if _confirm_view != null:
+		_confirm_view.visible = false
+	if _settings_panel != null:
+		_settings_panel.visible = true
+		_settings_panel.refresh()
 
 func _show_confirm_view() -> void:
 	if _root_view != null:
@@ -139,7 +170,7 @@ func _show_confirm_view() -> void:
 		_confirm_view.visible = true
 
 func _set_all_buttons_enabled(enabled: bool) -> void:
-	for button in [_resume_button, _save_game_button, _return_button, _confirm_return_button, _cancel_return_button]:
+	for button in [_resume_button, _save_game_button, _settings_button, _return_button, _confirm_return_button, _cancel_return_button]:
 		if button != null:
 			button.disabled = not enabled
 
@@ -152,6 +183,10 @@ func _connect_buttons() -> void:
 		_resume_button.pressed.connect(_on_resume_pressed)
 	if _save_game_button != null and not _save_game_button.pressed.is_connected(_on_save_game_pressed):
 		_save_game_button.pressed.connect(_on_save_game_pressed)
+	if _settings_button != null and not _settings_button.pressed.is_connected(_on_settings_pressed):
+		_settings_button.pressed.connect(_on_settings_pressed)
+	if _settings_panel != null and not _settings_panel.back_pressed.is_connected(_on_settings_back_pressed):
+		_settings_panel.back_pressed.connect(_on_settings_back_pressed)
 	if _return_button != null and not _return_button.pressed.is_connected(_on_return_pressed):
 		_return_button.pressed.connect(_on_return_pressed)
 	if _confirm_return_button != null and not _confirm_return_button.pressed.is_connected(_on_confirm_return_pressed):

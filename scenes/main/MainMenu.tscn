@@ -2,6 +2,7 @@
 
 [ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="1_uort0"]
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="2_v3gjy"]
+[ext_resource type="PackedScene" path="res://scenes/ui/SettingsPanel.tscn" id="3_setpnl"]
 
 [node name="MainMenu" type="Control" unique_id=943741953]
 layout_mode = 3
@@ -25,9 +26,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -170.0
-offset_top = -150.0
+offset_top = -164.0
 offset_right = 170.0
-offset_bottom = 150.0
+offset_bottom = 164.0
 theme_type_variation = &"Card"
 
 [node name="Margin" type="MarginContainer" parent="Panel" unique_id=1858035332]
@@ -57,11 +58,6 @@ text = "A cozy little farm adventure."
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="Spacer" type="Control" parent="Panel/Margin/Body/RootView" unique_id=467444327]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-mouse_filter = 2
-
 [node name="ContinueButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=770010002]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
@@ -77,6 +73,14 @@ layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 text = "New Game"
+
+[node name="SettingsButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=770010009]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Settings"
 
 [node name="QuitButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=929383728]
 unique_name_in_owner = true
@@ -126,6 +130,11 @@ layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 text = "Cancel"
+
+[node name="SettingsPanel" parent="Panel/Margin/Body" unique_id=770010010 instance=ExtResource("3_setpnl")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 
 [node name="FeedbackLabel" type="Label" parent="Panel/Margin/Body" unique_id=770010008]
 unique_name_in_owner = true

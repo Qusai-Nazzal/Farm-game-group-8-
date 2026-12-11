@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_7ida2"]
 [ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_n5dsq"]
+[ext_resource type="PackedScene" path="res://scenes/ui/SettingsPanel.tscn" id="3_disp"]
 
 [node name="PauseMenu" type="CanvasLayer" unique_id=1702494350]
 layer = 14
@@ -29,9 +30,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -160.0
-offset_top = -136.0
+offset_top = -152.0
 offset_right = 160.0
-offset_bottom = 136.0
+offset_bottom = 152.0
 theme_type_variation = &"Card"
 
 [node name="Margin" type="MarginContainer" parent="Root/Panel" unique_id=1962761882]
@@ -70,6 +71,14 @@ layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 text = "Save Game"
+
+[node name="SettingsButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=770020002]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Settings"
 
 [node name="ReturnToMenuButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=74655242]
 unique_name_in_owner = true
@@ -119,6 +128,11 @@ layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 text = "Cancel"
+
+[node name="SettingsPanel" parent="Root/Panel/Margin/Body" unique_id=770020003 instance=ExtResource("3_disp")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 
 [node name="FeedbackLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=1752227144]
 unique_name_in_owner = true
