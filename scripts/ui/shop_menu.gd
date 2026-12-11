@@ -3,8 +3,7 @@ extends CanvasLayer
 signal shop_opened
 signal shop_closed
 
-const SEED_ITEM_ID: StringName = &"carrot_seed"
-const CARROT_ITEM_ID: StringName = &"carrot"
+const SLOT_SCENE_PATH := "res://scenes/items/InventorySlot.tscn"
 
 @export var farming_manager_path: NodePath = NodePath("../Farm/FarmingManager")
 @export var inventory_path: NodePath = NodePath("../Farm/Player/PlayerInventory")
@@ -15,23 +14,17 @@ const CARROT_ITEM_ID: StringName = &"carrot"
 @export var close_action: StringName = &"pause_game"
 @export var inventory_action: StringName = &"open_inventory"
 
+var _buy_rows: Array[Dictionary] = []
+var _sell_rows: Array[Dictionary] = []
+var _rows_database: ItemDatabase
+var _rows_built := false
+
 @onready var _money_value: Label = %MoneyValue
-@onready var _seed_slot: Node = %SeedSlot
-@onready var _seed_name_label: Label = %SeedNameLabel
-@onready var _seed_detail_label: Label = %SeedDetailLabel
-@onready var _buy_seed_button: Button = %BuySeedButton
-@onready var _carrot_slot: Node = %CarrotSlot
-@onready var _carrot_name_label: Label = %CarrotNameLabel
-@onready var _carrot_detail_label: Label = %CarrotDetailLabel
-@onready var _sell_carrot_button: Button = %SellCarrotButton
+@onready var _rows_container: VBoxContainer = %RowsContainer
 @onready var _feedback_label: Label = %FeedbackLabel
 
 func _ready() -> void:
 	visible = false
-	if _buy_seed_button != null and not _buy_seed_button.pressed.is_connected(_on_buy_seed_pressed):
-		_buy_seed_button.pressed.connect(_on_buy_seed_pressed)
-	if _sell_carrot_button != null and not _sell_carrot_button.pressed.is_connected(_on_sell_carrot_pressed):
-		_sell_carrot_button.pressed.connect(_on_sell_carrot_pressed)
 	_connect_signals()
 	refresh_shop()
 
@@ -66,8 +59,9 @@ func refresh_shop() -> void:
 	var economy := _get_economy()
 	var database := _get_database(inventory)
 	_refresh_money_label(economy)
-	_refresh_row(_seed_slot, _seed_name_label, _seed_detail_label, _buy_seed_button, database, inventory, SEED_ITEM_ID, true)
-	_refresh_row(_carrot_slot, _carrot_name_label, _carrot_detail_label, _sell_carrot_button, database, inventory, CARROT_ITEM_ID, false)
+	_ensure_rows_built(database)
+	_refresh_rows(_buy_rows, inventory, database, true)
+	_refresh_rows(_sell_rows, inventory, database, false)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible:
@@ -87,47 +81,118 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_panel()
 			get_viewport().set_input_as_handled()
 
-func _on_buy_seed_pressed() -> void:
+func _on_buy_pressed(item_id: StringName) -> void:
 	var manager := _get_farming_manager()
 	var inventory := _get_inventory()
 	if manager == null or inventory == null:
 		_set_feedback("Shop unavailable")
 		return
-	var result := manager.buy_item(inventory, SEED_ITEM_ID, 1)
-	_set_feedback_for_result(true, result, SEED_ITEM_ID)
+	var result := manager.buy_item(inventory, item_id, 1)
+	_set_feedback_for_result(true, result, item_id)
 	refresh_shop()
 
-func _on_sell_carrot_pressed() -> void:
+func _on_sell_pressed(item_id: StringName) -> void:
 	var manager := _get_farming_manager()
 	var inventory := _get_inventory()
 	if manager == null or inventory == null:
 		_set_feedback("Shop unavailable")
 		return
-	var result := manager.sell_item(inventory, CARROT_ITEM_ID, 1)
-	_set_feedback_for_result(false, result, CARROT_ITEM_ID)
+	var result := manager.sell_item(inventory, item_id, 1)
+	_set_feedback_for_result(false, result, item_id)
 	refresh_shop()
 
-func _refresh_row(slot_node: Node, name_label: Label, detail_label: Label, button: Button, database: ItemDatabase, inventory: PlayerInventory, item_id: StringName, is_buy: bool) -> void:
-	var definition: ItemDefinition = database.get_item(item_id) if database != null else null
-	var owned := 0
-	if inventory != null and inventory.has_method("get_count"):
-		owned = int(inventory.call("get_count", item_id))
+func _ensure_rows_built(database: ItemDatabase) -> void:
+	if database == null or _rows_container == null:
+		return
+	if _rows_built and _rows_database == database:
+		return
 
-	if slot_node != null and slot_node.has_method("set_slot"):
-		var snapshot := {"item_id": item_id if definition != null else &"", "quantity": owned}
-		slot_node.call("set_slot", snapshot, definition, false, "")
+	for child in _rows_container.get_children():
+		_rows_container.remove_child(child)
+		child.queue_free()
+	_buy_rows.clear()
+	_sell_rows.clear()
 
-	if name_label != null:
-		name_label.text = definition.display_name if definition != null else str(item_id)
+	for definition in database.items:
+		if definition != null and definition.buy_price >= 0:
+			_add_row(definition, true)
+	for definition in database.items:
+		if definition != null and definition.sell_price >= 0:
+			_add_row(definition, false)
 
-	var price := -1
-	if definition != null:
-		price = definition.buy_price if is_buy else definition.sell_price
-	if detail_label != null:
-		var price_text := "%dg" % price if price >= 0 else "Not tradable"
-		detail_label.text = "Owned: %d • %s" % [owned, price_text]
-	if button != null:
-		button.disabled = definition == null or price < 0
+	_rows_database = database
+	_rows_built = true
+
+func _add_row(definition: ItemDefinition, is_buy: bool) -> void:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 8)
+	_rows_container.add_child(row)
+
+	var slot_scene := load(SLOT_SCENE_PATH) as PackedScene
+	var slot: Node = slot_scene.instantiate()
+	slot.set("slot_index", -1)
+	slot.set("clickable", false)
+	row.add_child(slot)
+
+	var info := VBoxContainer.new()
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+
+	var name_label := Label.new()
+	name_label.text = definition.display_name
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(name_label)
+
+	var detail_label := Label.new()
+	detail_label.theme_type_variation = &"Caption"
+	detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(detail_label)
+
+	var button := Button.new()
+	button.text = "Buy 1" if is_buy else "Sell 1"
+	button.custom_minimum_size = Vector2(96, 32)
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(button)
+	if is_buy:
+		button.pressed.connect(_on_buy_pressed.bind(definition.id))
+	else:
+		button.pressed.connect(_on_sell_pressed.bind(definition.id))
+
+	var row_data := {
+		"item_id": definition.id,
+		"slot": slot,
+		"detail_label": detail_label,
+		"button": button,
+	}
+	if is_buy:
+		_buy_rows.append(row_data)
+	else:
+		_sell_rows.append(row_data)
+
+func _refresh_rows(rows: Array[Dictionary], inventory: PlayerInventory, database: ItemDatabase, is_buy: bool) -> void:
+	for row_data in rows:
+		var item_id := StringName(row_data.get("item_id", &""))
+		var definition: ItemDefinition = database.get_item(item_id) if database != null else null
+		var owned := 0
+		if inventory != null and inventory.has_method("get_count"):
+			owned = int(inventory.call("get_count", item_id))
+		var slot_node: Node = row_data.get("slot")
+		if slot_node != null and slot_node.has_method("set_slot"):
+			var snapshot := {"item_id": item_id if definition != null else &"", "quantity": owned}
+			slot_node.call("set_slot", snapshot, definition, false, "")
+		var detail_label: Label = row_data.get("detail_label")
+		var button: Button = row_data.get("button")
+		var price := -1
+		if definition != null:
+			price = definition.buy_price if is_buy else definition.sell_price
+		if detail_label != null:
+			var price_text := "%dg" % price if price >= 0 else "Not tradable"
+			detail_label.text = "Owned: %d • %s" % [owned, price_text]
+		if button != null:
+			button.disabled = definition == null or price < 0
 
 func _refresh_money_label(economy: EconomyManager = null) -> void:
 	if _money_value == null:
@@ -172,11 +237,10 @@ func _set_feedback_for_result(is_buy: bool, result: int, item_id: StringName) ->
 
 func _connect_signals() -> void:
 	var inventory := _get_inventory()
-	if inventory != null:
-		if inventory.has_signal("inventory_changed"):
-			var inventory_callable := Callable(self, "refresh_shop")
-			if not inventory.is_connected("inventory_changed", inventory_callable):
-				inventory.connect("inventory_changed", inventory_callable)
+	if inventory != null and inventory.has_signal("inventory_changed"):
+		var inventory_callable := Callable(self, "refresh_shop")
+		if not inventory.is_connected("inventory_changed", inventory_callable):
+			inventory.connect("inventory_changed", inventory_callable)
 
 	var economy := _get_economy()
 	if economy != null and economy.has_signal("money_changed"):

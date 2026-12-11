@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="1_6q5i0"]
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="2_363dx"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oqkmc"]
+atlas = ExtResource("1_6q5i0")
+region = Rect2(128, 48, 16, 16)
+
+[resource]
+script = ExtResource("2_363dx")
+id = &"tomato"
+display_name = "Tomato"
+description = "Prototype harvested tomato."
+icon = SubResource("AtlasTexture_oqkmc")
+category = 1
+max_stack = 20
+sell_price = 35

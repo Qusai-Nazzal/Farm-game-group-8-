@@ -1,15 +1,21 @@
 [gd_resource type="Resource" script_class="ItemDatabase" format=3]
 
-[ext_resource type="Script" path="res://scripts/farming/crop_data.gd" id="1_bhy12"]
-[ext_resource type="Resource" path="res://resources/crops/carrot.tres" id="2_lftp7"]
-[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="3_te67g"]
-[ext_resource type="Resource" path="res://resources/items/tools/hoe.tres" id="4_cyn4i"]
-[ext_resource type="Resource" path="res://resources/items/tools/watering_can.tres" id="5_keyoe"]
-[ext_resource type="Resource" path="res://resources/items/seeds/carrot_seed.tres" id="6_ro745"]
-[ext_resource type="Resource" path="res://resources/items/crops/carrot.tres" id="7_y0px8"]
-[ext_resource type="Script" path="res://scripts/items/item_database.gd" id="8_1iuyi"]
+[ext_resource type="Script" path="res://scripts/farming/crop_data.gd" id="1_y0px8"]
+[ext_resource type="Resource" path="res://resources/crops/carrot.tres" id="2_1iuyi"]
+[ext_resource type="Resource" path="res://resources/crops/turnip.tres" id="3_6afha"]
+[ext_resource type="Resource" path="res://resources/crops/tomato.tres" id="4_6rp14"]
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="5_hfsjq"]
+[ext_resource type="Resource" path="res://resources/items/tools/hoe.tres" id="6_hwuas"]
+[ext_resource type="Resource" path="res://resources/items/tools/watering_can.tres" id="7_ang3n"]
+[ext_resource type="Resource" path="res://resources/items/seeds/carrot_seed.tres" id="8_ivxv1"]
+[ext_resource type="Resource" path="res://resources/items/crops/carrot.tres" id="9_max6y"]
+[ext_resource type="Resource" path="res://resources/items/seeds/turnip_seed.tres" id="10_eehii"]
+[ext_resource type="Resource" path="res://resources/items/seeds/tomato_seed.tres" id="11_6sdig"]
+[ext_resource type="Resource" path="res://resources/items/crops/turnip.tres" id="12_fy04x"]
+[ext_resource type="Resource" path="res://resources/items/crops/tomato.tres" id="13_ea2w3"]
+[ext_resource type="Script" path="res://scripts/items/item_database.gd" id="14_0ramv"]
 
 [resource]
-script = ExtResource("8_1iuyi")
-items = Array[ExtResource("3_te67g")]([ExtResource("4_cyn4i"), ExtResource("5_keyoe"), ExtResource("6_ro745"), ExtResource("7_y0px8")])
-crops = Array[ExtResource("1_bhy12")]([ExtResource("2_lftp7")])
+script = ExtResource("14_0ramv")
+items = Array[ExtResource("5_hfsjq")]([ExtResource("6_hwuas"), ExtResource("7_ang3n"), ExtResource("8_ivxv1"), ExtResource("9_max6y"), ExtResource("10_eehii"), ExtResource("11_6sdig"), ExtResource("12_fy04x"), ExtResource("13_ea2w3")])
+crops = Array[ExtResource("1_y0px8")]([ExtResource("2_1iuyi"), ExtResource("3_6afha"), ExtResource("4_6rp14")])
