@@ -254,7 +254,7 @@ func get_snapshot() -> Dictionary:
 		cells["%d,%d" % [cell.x, cell.y]] = data
 	return {
 		"version": SNAPSHOT_VERSION,
-		"grid_size": grid_size,
+		"grid_size": [grid_size.x, grid_size.y],
 		"cells": cells,
 	}
 
@@ -283,6 +283,75 @@ func load_snapshot(snapshot: Dictionary) -> bool:
 		_cells[cell] = data
 	grid_reset.emit()
 	return true
+
+func validate_snapshot(snapshot) -> bool:
+	if not (snapshot is Dictionary):
+		return false
+	if _integral_value(snapshot.get("version", -1)) != SNAPSHOT_VERSION:
+		return false
+	if _parse_snapshot_grid_size(snapshot.get("grid_size")) != grid_size:
+		return false
+	var cells = snapshot.get("cells")
+	if not (cells is Dictionary):
+		return false
+	for key_value in cells.keys():
+		var cell := _parse_cell_key(str(key_value))
+		if not is_in_bounds(cell):
+			return false
+		var serialized = cells[key_value]
+		if not (serialized is Dictionary):
+			return false
+		for required_key in [KEY_TERRAIN, KEY_TILLED, KEY_CROP_ID, KEY_GROWTH_STAGE, KEY_WATERED_TODAY]:
+			if not serialized.has(required_key):
+				return false
+		var terrain := _integral_value(serialized.get(KEY_TERRAIN))
+		if terrain < Terrain.GRASS or terrain > Terrain.BLOCKED:
+			return false
+		if not (serialized.get(KEY_TILLED) is bool) or not (serialized.get(KEY_WATERED_TODAY) is bool):
+			return false
+		var tilled := bool(serialized.get(KEY_TILLED))
+		var watered := bool(serialized.get(KEY_WATERED_TODAY))
+		if watered and not tilled:
+			return false
+		var crop_id := StringName(str(serialized.get(KEY_CROP_ID, "")))
+		var growth_stage := _integral_value(serialized.get(KEY_GROWTH_STAGE))
+		if crop_id == &"":
+			if growth_stage != -1:
+				return false
+		else:
+			if database == null:
+				return false
+			var definition := database.get_crop(crop_id)
+			if definition == null:
+				return false
+			if terrain != Terrain.SOIL_BED or not tilled:
+				return false
+			if growth_stage < 0 or growth_stage > definition.get_mature_stage():
+				return false
+	return true
+
+func _parse_snapshot_grid_size(value) -> Vector2i:
+	if value is Vector2i:
+		return value
+	if value is Vector2:
+		var vx := _integral_value(value.x)
+		var vy := _integral_value(value.y)
+		if vx >= 0 and vy >= 0:
+			return Vector2i(vx, vy)
+		return Vector2i(-1, -1)
+	if value is Array and value.size() == 2:
+		var x := _integral_value(value[0])
+		var y := _integral_value(value[1])
+		if x >= 0 and y >= 0:
+			return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+func _integral_value(value) -> int:
+	if value is int:
+		return value
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	return -1
 
 func _make_cell(terrain: int) -> Dictionary:
 	return {
@@ -320,6 +389,8 @@ func _get_crop_definition(crop_id: StringName) -> CropDefinition:
 func _to_vector2i(value) -> Vector2i:
 	if value is Vector2i:
 		return value
+	if value is Vector2:
+		return Vector2i(int(round(value.x)), int(round(value.y)))
 	if value is Array and value.size() >= 2:
 		return Vector2i(int(value[0]), int(value[1]))
 	return grid_size

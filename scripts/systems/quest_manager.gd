@@ -50,6 +50,49 @@ func get_snapshot() -> Dictionary:
 		"progress_text": get_progress_text(),
 	}
 
+func validate_snapshot(snapshot) -> bool:
+	if not (snapshot is Dictionary):
+		return false
+	if definition == null or not definition.is_valid():
+		return false
+	if not snapshot.has("objective_id") or str(snapshot.get("objective_id", "")) != str(definition.objective_id):
+		return false
+	if not snapshot.has("progress") or not snapshot.has("completed") or not snapshot.has("reward_claimed"):
+		return false
+	var progress := _integral_value(snapshot.get("progress"))
+	var reward_money := _integral_value(snapshot.get("reward_money", definition.reward_money))
+	var completed = snapshot.get("completed")
+	var reward_claimed = snapshot.get("reward_claimed")
+	if progress < 0 or progress > definition.target_count:
+		return false
+	if reward_money != definition.reward_money:
+		return false
+	if not (completed is bool) or not (reward_claimed is bool):
+		return false
+	if reward_claimed and not completed:
+		return false
+	if completed and progress != definition.target_count:
+		return false
+	if progress >= definition.target_count and not completed:
+		return false
+	return true
+
+func load_snapshot(snapshot) -> bool:
+	if not validate_snapshot(snapshot):
+		return false
+	_progress = _integral_value(snapshot.get("progress"))
+	_completed = bool(snapshot.get("completed"))
+	_reward_claimed = bool(snapshot.get("reward_claimed"))
+	objective_progress_changed.emit(definition.objective_id, _progress, definition.target_count)
+	return true
+
+func _integral_value(value) -> int:
+	if value is int:
+		return value
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	return -1
+
 func _on_crop_harvested(_cell: Vector2i, crop_id: StringName, _yield_item_id: StringName, _quantity: int) -> void:
 	if definition == null or not definition.is_valid():
 		return

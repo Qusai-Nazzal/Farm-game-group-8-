@@ -36,6 +36,37 @@ func get_time_string() -> String:
 func is_advancing() -> bool:
 	return _is_advancing
 
+func get_snapshot() -> Dictionary:
+	return {
+		"day": _day,
+		"minutes": _minutes_since_midnight,
+	}
+
+func validate_snapshot(snapshot) -> bool:
+	if not (snapshot is Dictionary):
+		return false
+	if not snapshot.has("day") or not snapshot.has("minutes"):
+		return false
+	var day := _integral_value(snapshot.get("day"))
+	var minutes := _integral_value(snapshot.get("minutes"))
+	return day >= 1 and minutes >= 0 and minutes <= 1439
+
+func load_snapshot(snapshot) -> bool:
+	if not validate_snapshot(snapshot):
+		return false
+	_day = _integral_value(snapshot.get("day"))
+	_minutes_since_midnight = _integral_value(snapshot.get("minutes"))
+	day_advanced.emit(_day)
+	_emit_signalbus_day_time()
+	return true
+
+func _integral_value(value) -> int:
+	if value is int:
+		return value
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	return -1
+
 func advance_to_next_day() -> bool:
 	if _is_advancing:
 		return false

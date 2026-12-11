@@ -219,6 +219,48 @@ func load_snapshot(snapshot: Dictionary) -> bool:
 	selected_slot_changed.emit(_selected_slot)
 	return true
 
+func validate_snapshot(snapshot) -> bool:
+	if not (snapshot is Dictionary):
+		return false
+	if not snapshot.has("slot_count") or not snapshot.has("hotbar_slot_count") or not snapshot.has("selected_slot") or not snapshot.has("slots"):
+		return false
+	if _integral_value(snapshot.get("slot_count")) != slot_count:
+		return false
+	if _integral_value(snapshot.get("hotbar_slot_count")) != hotbar_slot_count:
+		return false
+	var selected_slot := _integral_value(snapshot.get("selected_slot"))
+	if selected_slot < 0 or selected_slot >= slot_count:
+		return false
+	var slots = snapshot.get("slots")
+	if not (slots is Array) or slots.size() != slot_count:
+		return false
+	if database == null:
+		return false
+	for serialized in slots:
+		if not (serialized is Dictionary):
+			return false
+		if not serialized.has("item_id") or not serialized.has("quantity"):
+			return false
+		var item_id := StringName(str(serialized.get("item_id", "")))
+		var quantity := _integral_value(serialized.get("quantity"))
+		if item_id == &"":
+			if quantity != 0:
+				return false
+			continue
+		var definition := database.get_item(item_id)
+		if definition == null:
+			return false
+		if quantity < 1 or quantity > definition.max_stack:
+			return false
+	return true
+
+func _integral_value(value) -> int:
+	if value is int:
+		return value
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	return -1
+
 func _ensure_slots() -> void:
 	slot_count = maxi(1, slot_count)
 	hotbar_slot_count = clampi(hotbar_slot_count, 1, slot_count)

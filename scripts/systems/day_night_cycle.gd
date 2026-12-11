@@ -25,6 +25,28 @@ func get_snapshot() -> Dictionary:
 		"sales_income": _sales_income_today,
 	}
 
+func validate_snapshot(snapshot) -> bool:
+	if not (snapshot is Dictionary):
+		return false
+	if not snapshot.has("harvest_count") or not snapshot.has("sales_income"):
+		return false
+	return _integral_value(snapshot.get("harvest_count")) >= 0 and _integral_value(snapshot.get("sales_income")) >= 0
+
+func load_snapshot(snapshot) -> bool:
+	if not validate_snapshot(snapshot):
+		return false
+	_harvests_today = _integral_value(snapshot.get("harvest_count"))
+	_sales_income_today = _integral_value(snapshot.get("sales_income"))
+	daily_counters_changed.emit(_harvests_today, _sales_income_today)
+	return true
+
+func _integral_value(value) -> int:
+	if value is int:
+		return value
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	return -1
+
 func reset_daily_counters() -> void:
 	_harvests_today = 0
 	_sales_income_today = 0

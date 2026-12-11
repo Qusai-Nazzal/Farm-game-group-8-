@@ -1,0 +1,161 @@
+class_name SaveService
+extends Node
+
+const SAVE_VERSION := 1
+const DEFAULT_SAVE_PATH := "user://save.json"
+
+@export var save_path: String = DEFAULT_SAVE_PATH
+@export var farm_grid_path: NodePath = NodePath("../Farm/FarmGrid")
+@export var player_inventory_path: NodePath = NodePath("../Farm/Player/PlayerInventory")
+@export var economy_path: NodePath = NodePath("../Farm/EconomyManager")
+@export var day_cycle_path: NodePath = NodePath("../Farm/DayCycleManager")
+@export var objective_manager_path: NodePath = NodePath("../Farm/ObjectiveManager")
+@export var day_summary_manager_path: NodePath = NodePath("../Farm/DaySummaryManager")
+@export var player_path: NodePath = NodePath("../Farm/Player")
+
+var _grid: FarmGrid
+var _inventory: PlayerInventory
+var _economy: EconomyManager
+var _day_cycle: DayCycleManager
+var _objective_manager: ObjectiveManager
+var _day_summary_manager: DaySummaryManager
+var _player: Player
+
+func capture_snapshot() -> Dictionary:
+	if not _resolve_all():
+		push_error("SaveService could not resolve all gameplay nodes for capture.")
+		return {}
+	return {
+		"version": SAVE_VERSION,
+		"farm_grid": _grid.get_snapshot(),
+		"player_inventory": _inventory.get_snapshot(),
+		"economy": _economy.get_snapshot(),
+		"day_cycle": _day_cycle.get_snapshot(),
+		"objective": _objective_manager.get_snapshot(),
+		"day_summary": _day_summary_manager.get_snapshot(),
+		"player": _player.get_snapshot(),
+	}
+
+func validate_snapshot(envelope) -> bool:
+	if not (envelope is Dictionary):
+		return false
+	if _integral_value(envelope.get("version", -1)) != SAVE_VERSION:
+		return false
+	if not _resolve_all():
+		return false
+
+	var required_sections: Array[String] = [
+		"farm_grid",
+		"player_inventory",
+		"economy",
+		"day_cycle",
+		"objective",
+		"day_summary",
+		"player",
+	]
+	for section_name in required_sections:
+		if not envelope.has(section_name) or not (envelope.get(section_name) is Dictionary):
+			return false
+
+	if not _grid.validate_snapshot(envelope.get("farm_grid")):
+		return false
+	if not _inventory.validate_snapshot(envelope.get("player_inventory")):
+		return false
+	if not _economy.validate_snapshot(envelope.get("economy")):
+		return false
+	if not _day_cycle.validate_snapshot(envelope.get("day_cycle")):
+		return false
+	if not _objective_manager.validate_snapshot(envelope.get("objective")):
+		return false
+	if not _day_summary_manager.validate_snapshot(envelope.get("day_summary")):
+		return false
+	if not _player.validate_snapshot(envelope.get("player")):
+		return false
+	return true
+
+func restore_snapshot(envelope) -> bool:
+	if not validate_snapshot(envelope):
+		return false
+
+	var backup := capture_snapshot()
+	if backup.is_empty():
+		return false
+
+	if not _apply_snapshot(envelope):
+		_apply_snapshot(backup)
+		return false
+	return true
+
+func save_game(path_override: String = "") -> bool:
+	var envelope := capture_snapshot()
+	if envelope.is_empty():
+		return false
+	var path := _resolve_path(path_override)
+	var text := JSON.stringify(envelope)
+	if text.is_empty():
+		return false
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(text)
+	file.close()
+	return true
+
+func load_game(path_override: String = "") -> bool:
+	var path := _resolve_path(path_override)
+	if not FileAccess.file_exists(path):
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return false
+	var text := file.get_as_text()
+	file.close()
+	var parsed = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return false
+	return restore_snapshot(parsed)
+
+func has_save(path_override: String = "") -> bool:
+	return FileAccess.file_exists(_resolve_path(path_override))
+
+func _apply_snapshot(envelope: Dictionary) -> bool:
+	if not _grid.load_snapshot(envelope.get("farm_grid")):
+		return false
+	if not _inventory.load_snapshot(envelope.get("player_inventory")):
+		return false
+	if not _economy.load_snapshot(envelope.get("economy")):
+		return false
+	if not _day_cycle.load_snapshot(envelope.get("day_cycle")):
+		return false
+	if not _objective_manager.load_snapshot(envelope.get("objective")):
+		return false
+	if not _day_summary_manager.load_snapshot(envelope.get("day_summary")):
+		return false
+	if not _player.load_snapshot(envelope.get("player")):
+		return false
+	return true
+
+func _resolve_all() -> bool:
+	_grid = _resolve_node(farm_grid_path) as FarmGrid
+	_inventory = _resolve_node(player_inventory_path) as PlayerInventory
+	_economy = _resolve_node(economy_path) as EconomyManager
+	_day_cycle = _resolve_node(day_cycle_path) as DayCycleManager
+	_objective_manager = _resolve_node(objective_manager_path) as ObjectiveManager
+	_day_summary_manager = _resolve_node(day_summary_manager_path) as DaySummaryManager
+	_player = _resolve_node(player_path) as Player
+	return _grid != null and _inventory != null and _economy != null and _day_cycle != null and _objective_manager != null and _day_summary_manager != null and _player != null
+
+func _resolve_node(path: NodePath) -> Node:
+	if path.is_empty() or not is_inside_tree():
+		return null
+	return get_node_or_null(path)
+
+func _resolve_path(path_override: String) -> String:
+	return path_override if path_override != "" else save_path
+
+func _integral_value(value) -> int:
+	if value is int:
+		return value
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	return -1

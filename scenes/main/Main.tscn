@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/InventoryMenu.tscn" id="4_invm"]
 [ext_resource type="PackedScene" path="res://scenes/ui/ShopMenu.tscn" id="5_shop"]
 [ext_resource type="PackedScene" path="res://scenes/ui/DaySummary.tscn" id="6_daysum"]
+[ext_resource type="Script" path="res://scripts/systems/save_service.gd" id="7_save"]
 
 [node name="Main" type="Node2D" unique_id=289361675]
 
@@ -20,3 +21,6 @@ script = ExtResource("3_dc040")
 [node name="ShopMenu" parent="." unique_id=2100000008 instance=ExtResource("5_shop")]
 
 [node name="DaySummary" parent="." unique_id=2100000011 instance=ExtResource("6_daysum")]
+
+[node name="SaveService" type="Node" parent="." unique_id=2100000012]
+script = ExtResource("7_save")

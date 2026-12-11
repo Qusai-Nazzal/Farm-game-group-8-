@@ -15,6 +15,30 @@ func _ready() -> void:
 func get_money() -> int:
 	return _money
 
+func get_snapshot() -> Dictionary:
+	return {"money": _money}
+
+func validate_snapshot(snapshot) -> bool:
+	if not (snapshot is Dictionary):
+		return false
+	if not snapshot.has("money"):
+		return false
+	return _integral_value(snapshot.get("money")) >= 0
+
+func load_snapshot(snapshot) -> bool:
+	if not validate_snapshot(snapshot):
+		return false
+	_money = _integral_value(snapshot.get("money"))
+	_emit_money_changed()
+	return true
+
+func _integral_value(value) -> int:
+	if value is int:
+		return value
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	return -1
+
 func can_afford(amount: int) -> bool:
 	return amount >= 0 and _money >= amount
 

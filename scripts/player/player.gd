@@ -117,3 +117,38 @@ func get_facing() -> StringName:
 
 func set_input_enabled(enabled: bool) -> void:
 	input_enabled = enabled
+
+func get_snapshot() -> Dictionary:
+	return {
+		"position": [global_position.x, global_position.y],
+		"facing": str(_facing),
+	}
+
+func validate_snapshot(snapshot) -> bool:
+	if not (snapshot is Dictionary):
+		return false
+	if not snapshot.has("position") or not snapshot.has("facing"):
+		return false
+	var position = snapshot.get("position")
+	if not (position is Array) or position.size() != 2:
+		return false
+	var x = position[0]
+	var y = position[1]
+	if not (x is int or x is float) or not (y is int or y is float):
+		return false
+	if not is_finite(float(x)) or not is_finite(float(y)):
+		return false
+	if float(x) < 0.0 or float(x) > 640.0 or float(y) < 0.0 or float(y) > 368.0:
+		return false
+	var facing := str(snapshot.get("facing", ""))
+	return facing == "down" or facing == "up" or facing == "left" or facing == "right"
+
+func load_snapshot(snapshot) -> bool:
+	if not validate_snapshot(snapshot):
+		return false
+	var position: Array = snapshot.get("position")
+	global_position = Vector2(float(position[0]), float(position[1]))
+	_facing = StringName(str(snapshot.get("facing")))
+	velocity = Vector2.ZERO
+	_update_animation()
+	return true
