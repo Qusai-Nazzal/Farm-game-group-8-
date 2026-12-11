@@ -7,6 +7,7 @@ signal inventory_closed
 @export var player_path: NodePath = NodePath("../Farm/Player")
 @export var open_action: StringName = &"open_inventory"
 @export var close_action: StringName = &"pause_game"
+@export var day_summary_path: NodePath = NodePath("../DaySummary")
 
 var _slots: Array[Node] = []
 
@@ -21,7 +22,7 @@ func _ready() -> void:
 	refresh_inventory()
 
 func open_panel() -> void:
-	if visible:
+	if visible or _is_day_summary_open():
 		return
 	refresh_inventory()
 	visible = true
@@ -167,6 +168,12 @@ func _get_inventory() -> Node:
 	if inventory_path.is_empty():
 		return null
 	return get_node_or_null(inventory_path)
+
+func _is_day_summary_open() -> bool:
+	if day_summary_path.is_empty():
+		return false
+	var summary := get_node_or_null(day_summary_path)
+	return summary != null and bool(summary.get("visible"))
 
 func _set_player_input_enabled(enabled: bool) -> void:
 	if player_path.is_empty():

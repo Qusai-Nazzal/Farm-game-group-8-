@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/day_summary.gd" id="1_y1f85"]
+[ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_a4qwq"]
+
+[node name="DaySummary" type="CanvasLayer" unique_id=1835060936]
+layer = 13
+visible = false
+script = ExtResource("1_y1f85")
+
+[node name="Root" type="Control" parent="." unique_id=552451954]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("2_a4qwq")
+
+[node name="Dim" type="ColorRect" parent="Root" unique_id=612950640]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.12, 0.08, 0.05, 0.35)
+
+[node name="Panel" type="PanelContainer" parent="Root" unique_id=1732402518]
+layout_mode = 0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -130.0
+offset_right = 160.0
+offset_bottom = 130.0
+theme_type_variation = &"Card"
+
+[node name="Margin" type="MarginContainer" parent="Root/Panel" unique_id=1072205378]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Body" type="VBoxContainer" parent="Root/Panel/Margin" unique_id=1088553516]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="Root/Panel/Margin/Body" unique_id=1961631117]
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Day Summary"
+horizontal_alignment = 1
+
+[node name="DayLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=1755510282]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Day 1 complete"
+horizontal_alignment = 1
+
+[node name="HarvestLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=1616220188]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Crops harvested: 0"
+horizontal_alignment = 1
+
+[node name="SalesLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=1337752689]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Money earned from sales: 0g"
+horizontal_alignment = 1
+
+[node name="ObjectiveLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=317572532]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Harvest crops: 0 / 5"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="FeedbackLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=394681419]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+theme_type_variation = &"Caption"
+horizontal_alignment = 1
+
+[node name="ContinueButton" type="Button" parent="Root/Panel/Margin/Body" unique_id=1680944661]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Continue"
+
+[node name="HintLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=183611241]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Esc cancel"
+horizontal_alignment = 1

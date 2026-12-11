@@ -2,11 +2,13 @@ class_name DayCycleManager
 extends Node
 
 signal day_advanced(new_day: int)
+signal end_day_requested
 
 const STARTING_DAY := 1
 const MORNING_MINUTES := 360
 
 @export var farming_manager_path: NodePath = NodePath("../FarmingManager")
+@export var day_summary_manager_path: NodePath = NodePath("../DaySummaryManager")
 @export var player_path: NodePath = NodePath("../Player")
 @export var end_day_action: StringName = &"end_day"
 @export var starting_day: int = STARTING_DAY
@@ -16,6 +18,7 @@ var _day: int = STARTING_DAY
 var _minutes_since_midnight: int = MORNING_MINUTES
 var _is_advancing: bool = false
 var _farming_manager: FarmingManager
+var _day_summary_manager: Node
 
 func _ready() -> void:
 	_day = maxi(1, starting_day)
@@ -44,6 +47,7 @@ func advance_to_next_day() -> bool:
 	manager.advance_growth_one_day()
 	_day += 1
 	_minutes_since_midnight = MORNING_MINUTES
+	_reset_daily_counters()
 	_is_advancing = false
 
 	day_advanced.emit(_day)
@@ -57,8 +61,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _is_player_input_blocked():
 		return
-	if advance_to_next_day():
-		get_viewport().set_input_as_handled()
+	end_day_requested.emit()
+	get_viewport().set_input_as_handled()
 
 func _is_player_input_blocked() -> bool:
 	if player_path.is_empty():
@@ -78,6 +82,12 @@ static func format_minutes(total_minutes: int) -> String:
 	if hour_12 == 0:
 		hour_12 = 12
 	return "%d:%02d %s" % [hour_12, minute, suffix]
+
+func _reset_daily_counters() -> void:
+	if _day_summary_manager == null and is_inside_tree() and not day_summary_manager_path.is_empty():
+		_day_summary_manager = get_node_or_null(day_summary_manager_path)
+	if _day_summary_manager != null and _day_summary_manager.has_method("reset_daily_counters"):
+		_day_summary_manager.call("reset_daily_counters")
 
 func _get_farming_manager() -> FarmingManager:
 	if _farming_manager == null and is_inside_tree():

@@ -5,6 +5,7 @@ signal cell_changed(cell: Vector2i)
 signal action_completed(action: StringName, cell: Vector2i)
 signal action_failed(action: StringName, cell: Vector2i, reason: int)
 signal crop_harvested(cell: Vector2i, crop_id: StringName, yield_item_id: StringName, quantity: int)
+signal item_sold(item_id: StringName, quantity: int, total_price: int)
 
 enum Result {
 	OK,
@@ -242,6 +243,7 @@ func sell_item(inventory: PlayerInventory, item_id: StringName, quantity: int = 
 	if not earn_money(total_price):
 		inventory.load_snapshot(snapshot)
 		return _fail(ACTION_SELL, INVALID_CELL, Result.INVALID_PRICE)
+	item_sold.emit(item_id, quantity, total_price)
 	return _complete(ACTION_SELL, INVALID_CELL)
 
 func advance_growth_one_day() -> void:

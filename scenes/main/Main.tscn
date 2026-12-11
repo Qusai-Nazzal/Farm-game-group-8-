@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="3_dc040"]
 [ext_resource type="PackedScene" path="res://scenes/ui/InventoryMenu.tscn" id="4_invm"]
 [ext_resource type="PackedScene" path="res://scenes/ui/ShopMenu.tscn" id="5_shop"]
+[ext_resource type="PackedScene" path="res://scenes/ui/DaySummary.tscn" id="6_daysum"]
 
 [node name="Main" type="Node2D" unique_id=289361675]
 
@@ -17,3 +18,5 @@ script = ExtResource("3_dc040")
 [node name="InventoryMenu" parent="." unique_id=2100000006 instance=ExtResource("4_invm")]
 
 [node name="ShopMenu" parent="." unique_id=2100000008 instance=ExtResource("5_shop")]
+
+[node name="DaySummary" parent="." unique_id=2100000011 instance=ExtResource("6_daysum")]

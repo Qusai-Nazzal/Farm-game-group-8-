@@ -10,6 +10,7 @@ const SLOT_SCENE_PATH := "res://scenes/items/InventorySlot.tscn"
 @export var economy_path: NodePath = NodePath("../Farm/EconomyManager")
 @export var player_path: NodePath = NodePath("../Farm/Player")
 @export var inventory_menu_path: NodePath = NodePath("../InventoryMenu")
+@export var day_summary_path: NodePath = NodePath("../DaySummary")
 @export var open_action: StringName = &"open_shop"
 @export var close_action: StringName = &"pause_game"
 @export var inventory_action: StringName = &"open_inventory"
@@ -29,7 +30,7 @@ func _ready() -> void:
 	refresh_shop()
 
 func open_panel() -> void:
-	if visible:
+	if visible or _is_day_summary_open():
 		return
 	_close_inventory_menu()
 	refresh_shop()
@@ -288,6 +289,12 @@ func _on_farming_action_failed(_action: StringName, _cell: Vector2i, _reason: in
 func _on_inventory_menu_opened() -> void:
 	if visible:
 		close_panel(false)
+
+func _is_day_summary_open() -> bool:
+	if day_summary_path.is_empty():
+		return false
+	var summary := get_node_or_null(day_summary_path)
+	return summary != null and bool(summary.get("visible"))
 
 func _close_inventory_menu() -> void:
 	if inventory_menu_path.is_empty():
