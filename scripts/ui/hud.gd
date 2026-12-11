@@ -11,6 +11,7 @@ extends CanvasLayer
 @export var inventory_path: NodePath = NodePath("../Farm/Player/PlayerInventory")
 @export var economy_path: NodePath = NodePath("../Farm/EconomyManager")
 @export var day_cycle_path: NodePath = NodePath("../Farm/DayCycleManager")
+@export var farming_manager_path: NodePath = NodePath("../Farm/FarmingManager")
 @export var objective_manager_path: NodePath = NodePath("../Farm/ObjectiveManager")
 
 @onready var _day_value: Label = %DayValue
@@ -20,18 +21,24 @@ extends CanvasLayer
 @onready var _inventory_hint: Label = %InventoryHint
 @onready var _objective_caption: Label = %ObjectiveCaption
 @onready var _objective_label: Label = %ObjectiveLabel
+@onready var _feedback_label: Label = %FeedbackLabel
 
 var _hotbar_slots: Array[Node] = []
 var _economy: Node
 var _day_cycle: Node
 var _objective_manager: Node
+var _farming_manager: Node
+var _feedback_timer: Timer
+var _feedback_panel: PanelContainer
 
 func _ready() -> void:
+	_setup_feedback_timer()
 	_find_hotbar_slots()
 	_connect_state_signals()
 	_connect_inventory_signals()
 	_connect_economy_signals()
 	_connect_objective_signals()
+	_connect_farming_signals()
 	set_day(_get_initial_day())
 	set_time(_get_initial_time_string())
 	set_money(_get_initial_money())
@@ -112,6 +119,117 @@ func _resolve_day_cycle() -> Node:
 	if _day_cycle == null and not day_cycle_path.is_empty():
 		_day_cycle = get_node_or_null(day_cycle_path)
 	return _day_cycle
+
+func _setup_feedback_timer() -> void:
+	_feedback_panel = get_node_or_null("HUDRoot/FeedbackPanel") as PanelContainer
+	if _feedback_panel != null:
+		_feedback_panel.visible = false
+	_feedback_timer = Timer.new()
+	_feedback_timer.wait_time = 2.5
+	_feedback_timer.one_shot = true
+	_feedback_timer.timeout.connect(_clear_feedback)
+	add_child(_feedback_timer)
+
+func _connect_farming_signals() -> void:
+	var manager := _resolve_farming_manager()
+	if manager == null:
+		return
+	if manager.has_signal("action_completed"):
+		var completed_callable := Callable(self, "_on_farming_action_completed")
+		if not manager.is_connected("action_completed", completed_callable):
+			manager.connect("action_completed", completed_callable)
+	if manager.has_signal("action_failed"):
+		var failed_callable := Callable(self, "_on_farming_action_failed")
+		if not manager.is_connected("action_failed", failed_callable):
+			manager.connect("action_failed", failed_callable)
+
+func _resolve_farming_manager() -> Node:
+	if _farming_manager == null and not farming_manager_path.is_empty():
+		_farming_manager = get_node_or_null(farming_manager_path)
+	return _farming_manager
+
+func _on_farming_action_completed(action: StringName, _cell: Vector2i) -> void:
+	match action:
+		FarmingManager.ACTION_TILL:
+			_show_feedback("Soil prepared")
+		FarmingManager.ACTION_PLANT:
+			_show_feedback("Seeds planted")
+		FarmingManager.ACTION_WATER:
+			_show_feedback("Crop watered")
+		FarmingManager.ACTION_HARVEST:
+			_show_feedback("Crop harvested")
+
+func _on_farming_action_failed(action: StringName, _cell: Vector2i, reason: int) -> void:
+	if action == FarmingManager.ACTION_BUY or action == FarmingManager.ACTION_SELL:
+		return
+	_show_feedback(_failure_message(action, reason))
+
+func _failure_message(action: StringName, reason: int) -> String:
+	match reason:
+		FarmingManager.Result.OUT_OF_BOUNDS:
+			return "Out of bounds"
+		FarmingManager.Result.NOT_FARMABLE:
+			match action:
+				FarmingManager.ACTION_TILL:
+					return "Cannot till here"
+				FarmingManager.ACTION_PLANT:
+					return "Cannot plant here"
+				FarmingManager.ACTION_WATER:
+					return "Cannot water here"
+				FarmingManager.ACTION_HARVEST:
+					return "No crop here"
+				_:
+					return "Cannot do that"
+		FarmingManager.Result.NOT_TILLED:
+			return "Soil is not tilled"
+		FarmingManager.Result.ALREADY_TILLED:
+			return "Soil already prepared"
+		FarmingManager.Result.CELL_OCCUPIED:
+			return "Already planted"
+		FarmingManager.Result.NO_CROP:
+			return "No crop here"
+		FarmingManager.Result.NOT_MATURE:
+			return "Crop is not ready yet"
+		FarmingManager.Result.ALREADY_WATERED:
+			return "Already watered"
+		FarmingManager.Result.INVALID_CROP:
+			return "Invalid crop"
+		FarmingManager.Result.INVALID_ACTOR:
+			return "Action failed"
+		FarmingManager.Result.OUT_OF_REACH:
+			return "Out of reach"
+		FarmingManager.Result.MISSING_ITEM:
+			match action:
+				FarmingManager.ACTION_TILL:
+					return "Select the hoe"
+				FarmingManager.ACTION_PLANT:
+					return "Select seeds first"
+				FarmingManager.ACTION_WATER:
+					return "Select the watering can"
+				_:
+					return "Missing item"
+		FarmingManager.Result.INVENTORY_FULL:
+			return "Inventory is full"
+		FarmingManager.Result.WRONG_TOOL:
+			return "Wrong tool selected"
+		FarmingManager.Result.NO_SELECTED_ITEM:
+			return "Select an item first"
+		_:
+			return "Action failed"
+
+func _show_feedback(text: String) -> void:
+	if _feedback_label != null:
+		_feedback_label.text = text
+	if _feedback_panel != null:
+		_feedback_panel.visible = true
+	if _feedback_timer != null:
+		_feedback_timer.start()
+
+func _clear_feedback() -> void:
+	if _feedback_label != null:
+		_feedback_label.text = ""
+	if _feedback_panel != null:
+		_feedback_panel.visible = false
 
 func _connect_objective_signals() -> void:
 	var manager := _resolve_objective_manager()

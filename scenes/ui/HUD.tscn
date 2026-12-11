@@ -226,3 +226,46 @@ text = "OBJECTIVE"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Harvest crops: 0 / 5"
+
+[node name="FeedbackPanel" type="PanelContainer" parent="HUDRoot" unique_id=159184740]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 116.0
+offset_right = 368.0
+offset_bottom = 144.0
+mouse_filter = 2
+theme_type_variation = &"Card"
+
+[node name="FeedbackMargin" type="MarginContainer" parent="HUDRoot/FeedbackPanel" unique_id=2023774064]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 2
+
+[node name="FeedbackLabel" type="Label" parent="HUDRoot/FeedbackPanel/FeedbackMargin" unique_id=771199284]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HintPanel" type="PanelContainer" parent="HUDRoot" unique_id=1937146726]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 146.0
+offset_right = 208.0
+offset_bottom = 166.0
+mouse_filter = 2
+theme_type_variation = &"Card"
+
+[node name="HintMargin" type="MarginContainer" parent="HUDRoot/HintPanel" unique_id=1120764903]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 2
+
+[node name="ControlHintLabel" type="Label" parent="HUDRoot/HintPanel/HintMargin" unique_id=1052343348]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "LMB Use Tool  •  E Harvest  •  N End Day  •  B Shop"

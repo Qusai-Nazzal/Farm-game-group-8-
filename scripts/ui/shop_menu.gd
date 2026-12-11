@@ -182,7 +182,8 @@ func _refresh_rows(rows: Array[Dictionary], inventory: PlayerInventory, database
 			owned = int(inventory.call("get_count", item_id))
 		var slot_node: Node = row_data.get("slot")
 		if slot_node != null and slot_node.has_method("set_slot"):
-			var snapshot := {"item_id": item_id if definition != null else &"", "quantity": owned}
+			var display_quantity := maxi(owned, 1)
+			var snapshot := {"item_id": item_id if definition != null else &"", "quantity": display_quantity}
 			slot_node.call("set_slot", snapshot, definition, false, "")
 		var detail_label: Label = row_data.get("detail_label")
 		var button: Button = row_data.get("button")
