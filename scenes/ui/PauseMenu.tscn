@@ -107,6 +107,7 @@ text = "Return to Main Menu?"
 horizontal_alignment = 1
 
 [node name="ConfirmTextLabel" type="Label" parent="Root/Panel/Margin/Body/ConfirmView" unique_id=1498986441]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Caption"
 text = "Unsaved progress will be lost."

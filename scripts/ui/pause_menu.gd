@@ -28,6 +28,7 @@ var _confirming_return: bool = false
 @onready var _confirm_return_button: Button = %ConfirmReturnButton
 @onready var _cancel_return_button: Button = %CancelReturnButton
 @onready var _feedback_label: Label = %FeedbackLabel
+@onready var _confirm_text_label: Label = %ConfirmTextLabel
 
 func _ready() -> void:
 	visible = false
@@ -95,6 +96,9 @@ func _on_resume_pressed() -> void:
 func _on_save_game_pressed() -> void:
 	if not visible or _transitioning or _confirming_return:
 		return
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+		_set_feedback("Only the host can save")
+		return
 	var save_service := get_node_or_null(save_service_path) if not save_service_path.is_empty() else null
 	if save_service == null or not save_service.has_method("save_game"):
 		_set_feedback("Could not save game")
@@ -122,6 +126,13 @@ func _on_return_pressed() -> void:
 	_confirming_return = true
 	_show_confirm_view()
 	_set_feedback("")
+	if _confirm_text_label != null:
+		if GameManager.current_mode == GameManager.GameMode.COOP_HOST:
+			_confirm_text_label.text = "Returning to the menu will end the session for both players."
+		elif GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+			_confirm_text_label.text = "Returning to the menu will disconnect you from the host."
+		else:
+			_confirm_text_label.text = "Unsaved progress will be lost."
 
 func _on_cancel_return_pressed() -> void:
 	_cancel_confirmation()
@@ -132,6 +143,7 @@ func _on_confirm_return_pressed() -> void:
 	_transitioning = true
 	_set_all_buttons_enabled(false)
 	_set_feedback("")
+	GameManager.disconnect_network()
 	var result := get_tree().change_scene_to_file(MAIN_MENU_SCENE_PATH)
 	if result != OK:
 		_transitioning = false
@@ -204,8 +216,8 @@ func _is_other_modal_open() -> bool:
 	return false
 
 func _set_player_input_enabled(enabled: bool) -> void:
-	if player_path.is_empty():
-		return
-	var player := get_node_or_null(player_path)
+	var player := GameManager.get_local_player()
+	if player == null and not player_path.is_empty():
+		player = get_node_or_null(player_path)
 	if player != null and player.has_method("set_input_enabled"):
 		player.call("set_input_enabled", enabled)

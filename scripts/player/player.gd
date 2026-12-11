@@ -32,8 +32,13 @@ var _farming_manager: FarmingManager
 
 func _ready() -> void:
 	_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+	if is_multiplayer_authority():
+		add_to_group(GameManager.LOCAL_PLAYER_GROUP)
 
 func _physics_process(delta: float) -> void:
+	if not is_multiplayer_authority():
+		_update_animation()
+		return
 	var input_vector := _read_movement_input() if input_enabled else Vector2.ZERO
 	input_vector = input_vector.limit_length(1.0)
 
@@ -47,6 +52,8 @@ func _physics_process(delta: float) -> void:
 	_update_animation()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_multiplayer_authority():
+		return
 	if not input_enabled:
 		return
 	if _try_select_hotbar(event):

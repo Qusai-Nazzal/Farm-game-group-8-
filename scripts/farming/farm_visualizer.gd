@@ -115,6 +115,10 @@ func _update_target_highlight() -> void:
 	_target_highlight.visible = true
 
 func _get_player() -> Node2D:
+	var local_player := GameManager.get_local_player() as Node2D
+	if local_player != null:
+		_player = local_player
+		return _player
 	if _player == null and is_inside_tree():
 		_player = get_node_or_null(player_path) as Node2D
 	return _player

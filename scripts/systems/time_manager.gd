@@ -96,9 +96,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _is_player_input_blocked() -> bool:
-	if player_path.is_empty():
-		return false
-	var player := get_node_or_null(player_path)
+	var player: Node = null
+	var game_manager := get_tree().root.get_node_or_null("GameManager") if is_inside_tree() else null
+	if game_manager != null:
+		player = game_manager.call("get_local_player")
+	if player == null and not player_path.is_empty():
+		player = get_node_or_null(player_path)
 	if player == null:
 		return false
 	var enabled = player.get("input_enabled")

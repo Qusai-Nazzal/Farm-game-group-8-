@@ -166,6 +166,11 @@ func _find_slots() -> void:
 					child.connect("slot_clicked", clicked_callable)
 
 func _get_inventory() -> Node:
+	var local_player := GameManager.get_local_player()
+	if local_player != null:
+		var inventory := local_player.get_node_or_null("PlayerInventory")
+		if inventory != null:
+			return inventory
 	if inventory_path.is_empty():
 		return null
 	return get_node_or_null(inventory_path)
@@ -183,8 +188,8 @@ func _is_day_summary_open() -> bool:
 	return summary != null and bool(summary.get("visible"))
 
 func _set_player_input_enabled(enabled: bool) -> void:
-	if player_path.is_empty():
-		return
-	var player := get_node_or_null(player_path)
+	var player := GameManager.get_local_player()
+	if player == null and not player_path.is_empty():
+		player = get_node_or_null(player_path)
 	if player != null and player.has_method("set_input_enabled"):
 		player.call("set_input_enabled", enabled)

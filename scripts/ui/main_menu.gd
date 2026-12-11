@@ -4,6 +4,7 @@ const GAME_SCENE_PATH := "res://scenes/main/Main.tscn"
 
 var _transitioning: bool = false
 var _confirming_new_game: bool = false
+var _join_in_progress: bool = false
 
 @onready var _root_view: VBoxContainer = %RootView
 @onready var _confirm_view: VBoxContainer = %ConfirmView
@@ -15,17 +16,32 @@ var _confirming_new_game: bool = false
 @onready var _confirm_new_game_button: Button = %ConfirmNewGameButton
 @onready var _cancel_new_game_button: Button = %CancelNewGameButton
 @onready var _feedback_label: Label = %FeedbackLabel
+@onready var _multiplayer_view: VBoxContainer = %MultiplayerView
+@onready var _multiplayer_button: Button = %MultiplayerButton
+@onready var _host_button: Button = %HostButton
+@onready var _join_button: Button = %JoinButton
+@onready var _mp_back_button: Button = %MpBackButton
+@onready var _address_edit: LineEdit = %AddressEdit
 
 func _ready() -> void:
 	_connect_buttons()
+	_connect_session_signals()
 	_show_root_view()
 	_refresh_continue_button()
-	_set_feedback("")
+	if not GameManager.menu_feedback_message.is_empty():
+		_set_feedback(GameManager.menu_feedback_message)
+		GameManager.menu_feedback_message = ""
+	else:
+		_set_feedback("")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _transitioning:
-		return
 	if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause_game")):
+		return
+	if _multiplayer_view != null and _multiplayer_view.visible:
+		_on_mp_back_pressed()
+		get_viewport().set_input_as_handled()
+		return
+	if _transitioning:
 		return
 	if _settings_panel != null and _settings_panel.visible:
 		_show_root_view()
@@ -66,6 +82,81 @@ func _on_settings_back_pressed() -> void:
 		return
 	_show_root_view()
 	_set_feedback("")
+
+func _on_multiplayer_pressed() -> void:
+	if _transitioning or _confirming_new_game or _join_in_progress:
+		return
+	_set_feedback("")
+	_show_multiplayer_view()
+
+func _on_mp_back_pressed() -> void:
+	if _join_in_progress:
+		_cancel_join()
+		return
+	if _transitioning:
+		return
+	_show_root_view()
+	_set_feedback("")
+
+func _on_host_pressed() -> void:
+	if _transitioning or _join_in_progress or _confirming_new_game:
+		return
+	var err := GameManager.start_host()
+	if err != OK:
+		_set_feedback("Could not start host (port %d may be in use)" % GameManager.MULTIPLAYER_PORT)
+		return
+	_set_feedback("")
+	_start_game(false)
+
+func _on_join_pressed() -> void:
+	if _transitioning or _join_in_progress or _confirming_new_game:
+		return
+	var address := _address_edit.text.strip_edges() if _address_edit != null else ""
+	if address.is_empty():
+		_set_feedback("Enter a server address")
+		return
+	var err := GameManager.start_client(address)
+	if err != OK:
+		_set_feedback("Could not connect to host")
+		return
+	_join_in_progress = true
+	_transitioning = true
+	_set_all_buttons_enabled(false)
+	_set_mp_buttons_enabled(false)
+	_set_feedback("Connecting...")
+
+func _on_connection_succeeded() -> void:
+	if not _join_in_progress:
+		return
+	_join_in_progress = false
+	if _address_edit != null:
+		_address_edit.editable = true
+	_set_feedback("")
+	_start_game(false)
+
+func _on_connection_failed() -> void:
+	if not _join_in_progress:
+		return
+	_join_in_progress = false
+	_transitioning = false
+	_set_all_buttons_enabled(true)
+	_set_mp_buttons_enabled(true)
+	_set_feedback("Could not connect to host")
+
+func _on_server_disconnected() -> void:
+	if _join_in_progress:
+		_on_connection_failed()
+		return
+	_set_feedback("Connection to host lost")
+
+func _cancel_join() -> void:
+	GameManager.disconnect_network()
+	_join_in_progress = false
+	_transitioning = false
+	_set_all_buttons_enabled(true)
+	_set_mp_buttons_enabled(true)
+	_set_feedback("")
+	_show_root_view()
 
 func _on_quit_pressed() -> void:
 	if _transitioning:
@@ -110,6 +201,8 @@ func _show_root_view() -> void:
 		_confirm_view.visible = false
 	if _settings_panel != null:
 		_settings_panel.visible = false
+	if _multiplayer_view != null:
+		_multiplayer_view.visible = false
 
 func _show_settings_view() -> void:
 	_confirming_new_game = false
@@ -117,9 +210,22 @@ func _show_settings_view() -> void:
 		_root_view.visible = false
 	if _confirm_view != null:
 		_confirm_view.visible = false
+	if _multiplayer_view != null:
+		_multiplayer_view.visible = false
 	if _settings_panel != null:
 		_settings_panel.visible = true
 		_settings_panel.refresh()
+
+func _show_multiplayer_view() -> void:
+	_confirming_new_game = false
+	if _root_view != null:
+		_root_view.visible = false
+	if _confirm_view != null:
+		_confirm_view.visible = false
+	if _settings_panel != null:
+		_settings_panel.visible = false
+	if _multiplayer_view != null:
+		_multiplayer_view.visible = true
 
 func _show_confirm_view() -> void:
 	if _root_view != null:
@@ -132,7 +238,7 @@ func _refresh_continue_button() -> void:
 		_continue_button.disabled = not SaveService.has_save_file()
 
 func _set_all_buttons_enabled(enabled: bool) -> void:
-	for button in [_continue_button, _new_game_button, _settings_button, _quit_button, _confirm_new_game_button, _cancel_new_game_button]:
+	for button in [_continue_button, _new_game_button, _settings_button, _multiplayer_button, _quit_button, _confirm_new_game_button, _cancel_new_game_button]:
 		if button != null:
 			button.disabled = not enabled
 
@@ -155,3 +261,26 @@ func _connect_buttons() -> void:
 		_confirm_new_game_button.pressed.connect(_on_confirm_new_game_pressed)
 	if _cancel_new_game_button != null and not _cancel_new_game_button.pressed.is_connected(_on_cancel_new_game_pressed):
 		_cancel_new_game_button.pressed.connect(_on_cancel_new_game_pressed)
+	if _multiplayer_button != null and not _multiplayer_button.pressed.is_connected(_on_multiplayer_pressed):
+		_multiplayer_button.pressed.connect(_on_multiplayer_pressed)
+	if _host_button != null and not _host_button.pressed.is_connected(_on_host_pressed):
+		_host_button.pressed.connect(_on_host_pressed)
+	if _join_button != null and not _join_button.pressed.is_connected(_on_join_pressed):
+		_join_button.pressed.connect(_on_join_pressed)
+	if _mp_back_button != null and not _mp_back_button.pressed.is_connected(_on_mp_back_pressed):
+		_mp_back_button.pressed.connect(_on_mp_back_pressed)
+
+func _connect_session_signals() -> void:
+	if not GameManager.connection_succeeded.is_connected(_on_connection_succeeded):
+		GameManager.connection_succeeded.connect(_on_connection_succeeded)
+	if not GameManager.connection_failed.is_connected(_on_connection_failed):
+		GameManager.connection_failed.connect(_on_connection_failed)
+	if not GameManager.server_disconnected.is_connected(_on_server_disconnected):
+		GameManager.server_disconnected.connect(_on_server_disconnected)
+
+func _set_mp_buttons_enabled(enabled: bool) -> void:
+	for button in [_host_button, _join_button]:
+		if button != null:
+			button.disabled = not enabled
+	if _address_edit != null:
+		_address_edit.editable = enabled

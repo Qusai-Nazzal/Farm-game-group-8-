@@ -26,9 +26,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -170.0
-offset_top = -164.0
+offset_top = -170.0
 offset_right = 170.0
-offset_bottom = 164.0
+offset_bottom = 170.0
 theme_type_variation = &"Card"
 
 [node name="Margin" type="MarginContainer" parent="Panel" unique_id=1858035332]
@@ -60,7 +60,7 @@ autowrap_mode = 2
 
 [node name="ContinueButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=770010002]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 40)
+custom_minimum_size = Vector2(220, 36)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
@@ -68,7 +68,7 @@ text = "Continue"
 
 [node name="NewGameButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=1948941252]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 40)
+custom_minimum_size = Vector2(220, 36)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
@@ -76,15 +76,23 @@ text = "New Game"
 
 [node name="SettingsButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=770010009]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 40)
+custom_minimum_size = Vector2(220, 36)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 text = "Settings"
 
+[node name="MultiplayerButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=770010018]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Multiplayer"
+
 [node name="QuitButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=929383728]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 40)
+custom_minimum_size = Vector2(220, 36)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
@@ -135,6 +143,56 @@ text = "Cancel"
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+
+[node name="MultiplayerView" type="VBoxContainer" parent="Panel/Margin/Body" unique_id=770010011]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="MpTitleLabel" type="Label" parent="Panel/Margin/Body/MultiplayerView" unique_id=770010012]
+layout_mode = 2
+text = "Multiplayer"
+horizontal_alignment = 1
+
+[node name="AddressCaptionLabel" type="Label" parent="Panel/Margin/Body/MultiplayerView" unique_id=770010013]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Server address"
+horizontal_alignment = 1
+
+[node name="AddressEdit" type="LineEdit" parent="Panel/Margin/Body/MultiplayerView" unique_id=770010014]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+alignment = 1
+text = "127.0.0.1"
+
+[node name="HostButton" type="Button" parent="Panel/Margin/Body/MultiplayerView" unique_id=770010015]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Host Game"
+
+[node name="JoinButton" type="Button" parent="Panel/Margin/Body/MultiplayerView" unique_id=770010016]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Join Game"
+
+[node name="MpBackButton" type="Button" parent="Panel/Margin/Body/MultiplayerView" unique_id=770010017]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Back"
 
 [node name="FeedbackLabel" type="Label" parent="Panel/Margin/Body" unique_id=770010008]
 unique_name_in_owner = true

@@ -351,6 +351,11 @@ func _find_hotbar_slots() -> void:
 			_hotbar_slots.append(child)
 
 func _get_inventory() -> Node:
+	var local_player := GameManager.get_local_player()
+	if local_player != null:
+		var inventory := local_player.get_node_or_null("PlayerInventory")
+		if inventory != null:
+			return inventory
 	if inventory_path.is_empty():
 		return null
 	return get_node_or_null(inventory_path)
