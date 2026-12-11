@@ -25,9 +25,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -170.0
-offset_top = -104.0
+offset_top = -150.0
 offset_right = 170.0
-offset_bottom = 104.0
+offset_bottom = 150.0
 theme_type_variation = &"Card"
 
 [node name="Margin" type="MarginContainer" parent="Panel" unique_id=1858035332]
@@ -39,24 +39,38 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="Panel/Margin/Body" unique_id=783712653]
+[node name="RootView" type="VBoxContainer" parent="Panel/Margin/Body" unique_id=770010001]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Panel/Margin/Body/RootView" unique_id=783712653]
 layout_mode = 2
 theme_type_variation = &"Heading"
 text = "Heartverse"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="Panel/Margin/Body" unique_id=1198756915]
+[node name="Subtitle" type="Label" parent="Panel/Margin/Body/RootView" unique_id=1198756915]
 layout_mode = 2
 text = "A cozy little farm adventure."
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="Spacer" type="Control" parent="Panel/Margin/Body" unique_id=467444327]
+[node name="Spacer" type="Control" parent="Panel/Margin/Body/RootView" unique_id=467444327]
 custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="NewGameButton" type="Button" parent="Panel/Margin/Body" unique_id=1948941252]
+[node name="ContinueButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=770010002]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Continue"
+
+[node name="NewGameButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=1948941252]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
@@ -64,7 +78,7 @@ size_flags_horizontal = 4
 focus_mode = 0
 text = "New Game"
 
-[node name="QuitButton" type="Button" parent="Panel/Margin/Body" unique_id=929383728]
+[node name="QuitButton" type="Button" parent="Panel/Margin/Body/RootView" unique_id=929383728]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
@@ -72,8 +86,51 @@ size_flags_horizontal = 4
 focus_mode = 0
 text = "Quit"
 
-[node name="FooterLabel" type="Label" parent="Panel/Margin/Body" unique_id=1253873839]
+[node name="FooterLabel" type="Label" parent="Panel/Margin/Body/RootView" unique_id=1253873839]
 layout_mode = 2
 theme_type_variation = &"Caption"
 text = "Godot 4.8"
 horizontal_alignment = 1
+
+[node name="ConfirmView" type="VBoxContainer" parent="Panel/Margin/Body" unique_id=770010003]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="ConfirmTitleLabel" type="Label" parent="Panel/Margin/Body/ConfirmView" unique_id=770010004]
+layout_mode = 2
+text = "Start New Game?"
+horizontal_alignment = 1
+
+[node name="ConfirmBodyLabel" type="Label" parent="Panel/Margin/Body/ConfirmView" unique_id=770010005]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "A saved game exists. Starting a new game will replace it the next time you save."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ConfirmNewGameButton" type="Button" parent="Panel/Margin/Body/ConfirmView" unique_id=770010006]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Start New Game"
+
+[node name="CancelNewGameButton" type="Button" parent="Panel/Margin/Body/ConfirmView" unique_id=770010007]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Cancel"
+
+[node name="FeedbackLabel" type="Label" parent="Panel/Margin/Body" unique_id=770010008]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+theme_type_variation = &"Caption"
+horizontal_alignment = 1
+autowrap_mode = 2

@@ -10,3 +10,7 @@ enum GameMode {
 }
 
 var current_mode: GameMode = GameMode.SINGLE_PLAYER
+
+## Set by MainMenu Continue; consumed (and cleared) by SaveService when the
+## gameplay scene becomes ready, so the menu never touches gameplay nodes.
+var pending_load: bool = false

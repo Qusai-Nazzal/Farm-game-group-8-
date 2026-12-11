@@ -29,9 +29,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -160.0
-offset_top = -120.0
+offset_top = -136.0
 offset_right = 160.0
-offset_bottom = 120.0
+offset_bottom = 136.0
 theme_type_variation = &"Card"
 
 [node name="Margin" type="MarginContainer" parent="Root/Panel" unique_id=1962761882]
@@ -62,6 +62,14 @@ layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 text = "Resume"
+
+[node name="SaveGameButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=770020001]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Save Game"
 
 [node name="ReturnToMenuButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=74655242]
 unique_name_in_owner = true

@@ -13,6 +13,7 @@ extends CanvasLayer
 @export var day_cycle_path: NodePath = NodePath("../Farm/DayCycleManager")
 @export var farming_manager_path: NodePath = NodePath("../Farm/FarmingManager")
 @export var objective_manager_path: NodePath = NodePath("../Farm/ObjectiveManager")
+@export var save_service_path: NodePath = NodePath("../SaveService")
 
 @onready var _day_value: Label = %DayValue
 @onready var _time_value: Label = %TimeValue
@@ -28,6 +29,7 @@ var _economy: Node
 var _day_cycle: Node
 var _objective_manager: Node
 var _farming_manager: Node
+var _save_service: Node
 var _feedback_timer: Timer
 var _feedback_panel: PanelContainer
 
@@ -39,6 +41,7 @@ func _ready() -> void:
 	_connect_economy_signals()
 	_connect_objective_signals()
 	_connect_farming_signals()
+	_connect_save_signals()
 	set_day(_get_initial_day())
 	set_time(_get_initial_time_string())
 	set_money(_get_initial_money())
@@ -142,6 +145,18 @@ func _connect_farming_signals() -> void:
 		var failed_callable := Callable(self, "_on_farming_action_failed")
 		if not manager.is_connected("action_failed", failed_callable):
 			manager.connect("action_failed", failed_callable)
+
+func _connect_save_signals() -> void:
+	if save_service_path.is_empty():
+		return
+	_save_service = get_node_or_null(save_service_path)
+	if _save_service != null and _save_service.has_signal("save_load_failed"):
+		var failed_callable := Callable(self, "_on_save_load_failed")
+		if not _save_service.is_connected("save_load_failed", failed_callable):
+			_save_service.connect("save_load_failed", failed_callable)
+
+func _on_save_load_failed() -> void:
+	_show_feedback("Save could not be loaded")
 
 func _resolve_farming_manager() -> Node:
 	if _farming_manager == null and not farming_manager_path.is_empty():

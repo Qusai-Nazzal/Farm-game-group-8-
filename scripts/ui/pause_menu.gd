@@ -9,6 +9,7 @@ const MAIN_MENU_SCENE_PATH := "res://scenes/main/MainMenu.tscn"
 @export var inventory_menu_path: NodePath = NodePath("../InventoryMenu")
 @export var shop_menu_path: NodePath = NodePath("../ShopMenu")
 @export var day_summary_path: NodePath = NodePath("../DaySummary")
+@export var save_service_path: NodePath = NodePath("../SaveService")
 @export var close_action: StringName = &"pause_game"
 @export var inventory_action: StringName = &"open_inventory"
 @export var shop_action: StringName = &"open_shop"
@@ -20,6 +21,7 @@ var _confirming_return: bool = false
 @onready var _root_view: VBoxContainer = %RootView
 @onready var _confirm_view: VBoxContainer = %ConfirmView
 @onready var _resume_button: Button = %ResumeButton
+@onready var _save_game_button: Button = %SaveGameButton
 @onready var _return_button: Button = %ReturnToMenuButton
 @onready var _confirm_return_button: Button = %ConfirmReturnButton
 @onready var _cancel_return_button: Button = %CancelReturnButton
@@ -83,6 +85,18 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_resume_pressed() -> void:
 	close_panel(true)
 
+func _on_save_game_pressed() -> void:
+	if not visible or _transitioning or _confirming_return:
+		return
+	var save_service := get_node_or_null(save_service_path) if not save_service_path.is_empty() else null
+	if save_service == null or not save_service.has_method("save_game"):
+		_set_feedback("Could not save game")
+		return
+	_set_all_buttons_enabled(false)
+	var saved := bool(save_service.call("save_game"))
+	_set_all_buttons_enabled(true)
+	_set_feedback("Game saved" if saved else "Could not save game")
+
 func _on_return_pressed() -> void:
 	if not visible or _transitioning:
 		return
@@ -125,7 +139,7 @@ func _show_confirm_view() -> void:
 		_confirm_view.visible = true
 
 func _set_all_buttons_enabled(enabled: bool) -> void:
-	for button in [_resume_button, _return_button, _confirm_return_button, _cancel_return_button]:
+	for button in [_resume_button, _save_game_button, _return_button, _confirm_return_button, _cancel_return_button]:
 		if button != null:
 			button.disabled = not enabled
 
@@ -136,6 +150,8 @@ func _set_feedback(text: String) -> void:
 func _connect_buttons() -> void:
 	if _resume_button != null and not _resume_button.pressed.is_connected(_on_resume_pressed):
 		_resume_button.pressed.connect(_on_resume_pressed)
+	if _save_game_button != null and not _save_game_button.pressed.is_connected(_on_save_game_pressed):
+		_save_game_button.pressed.connect(_on_save_game_pressed)
 	if _return_button != null and not _return_button.pressed.is_connected(_on_return_pressed):
 		_return_button.pressed.connect(_on_return_pressed)
 	if _confirm_return_button != null and not _confirm_return_button.pressed.is_connected(_on_confirm_return_pressed):

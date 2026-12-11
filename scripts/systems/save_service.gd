@@ -3,6 +3,17 @@ extends Node
 
 const SAVE_VERSION := 1
 const DEFAULT_SAVE_PATH := "user://save.json"
+const REQUIRED_SECTIONS := [
+	"farm_grid",
+	"player_inventory",
+	"economy",
+	"day_cycle",
+	"objective",
+	"day_summary",
+	"player",
+]
+
+signal save_load_failed
 
 @export var save_path: String = DEFAULT_SAVE_PATH
 @export var farm_grid_path: NodePath = NodePath("../Farm/FarmGrid")
@@ -20,6 +31,16 @@ var _day_cycle: DayCycleManager
 var _objective_manager: ObjectiveManager
 var _day_summary_manager: DaySummaryManager
 var _player: Player
+
+func _ready() -> void:
+	var game_manager := get_node_or_null("/root/GameManager")
+	if game_manager != null and bool(game_manager.get("pending_load")):
+		game_manager.set("pending_load", false)
+		call_deferred("_load_pending_save")
+
+func _load_pending_save() -> void:
+	if not load_game():
+		save_load_failed.emit()
 
 func capture_snapshot() -> Dictionary:
 	if not _resolve_all():
@@ -44,16 +65,7 @@ func validate_snapshot(envelope) -> bool:
 	if not _resolve_all():
 		return false
 
-	var required_sections: Array[String] = [
-		"farm_grid",
-		"player_inventory",
-		"economy",
-		"day_cycle",
-		"objective",
-		"day_summary",
-		"player",
-	]
-	for section_name in required_sections:
+	for section_name in REQUIRED_SECTIONS:
 		if not envelope.has(section_name) or not (envelope.get(section_name) is Dictionary):
 			return false
 
@@ -94,11 +106,18 @@ func save_game(path_override: String = "") -> bool:
 	var text := JSON.stringify(envelope)
 	if text.is_empty():
 		return false
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	var temp_path := path + ".tmp"
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(text)
+	if not file.store_string(text):
+		file.close()
+		DirAccess.remove_absolute(temp_path)
+		return false
 	file.close()
+	if DirAccess.rename_absolute(temp_path, path) != OK:
+		DirAccess.remove_absolute(temp_path)
+		return false
 	return true
 
 func load_game(path_override: String = "") -> bool:
@@ -116,7 +135,31 @@ func load_game(path_override: String = "") -> bool:
 	return restore_snapshot(parsed)
 
 func has_save(path_override: String = "") -> bool:
-	return FileAccess.file_exists(_resolve_path(path_override))
+	return has_save_file(_resolve_path(path_override))
+
+static func has_save_file(path_override: String = "") -> bool:
+	return FileAccess.file_exists(path_override if path_override != "" else DEFAULT_SAVE_PATH)
+
+static func validate_save_file(path_override: String = "") -> bool:
+	var path := path_override if path_override != "" else DEFAULT_SAVE_PATH
+	if not FileAccess.file_exists(path):
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return false
+	var text := file.get_as_text()
+	file.close()
+	if text.strip_edges().is_empty():
+		return false
+	var parsed = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return false
+	if _integral_value(parsed.get("version", -1)) != SAVE_VERSION:
+		return false
+	for section_name in REQUIRED_SECTIONS:
+		if not parsed.has(section_name) or not (parsed.get(section_name) is Dictionary):
+			return false
+	return true
 
 func _apply_snapshot(envelope: Dictionary) -> bool:
 	if not _grid.load_snapshot(envelope.get("farm_grid")):
@@ -153,7 +196,7 @@ func _resolve_node(path: NodePath) -> Node:
 func _resolve_path(path_override: String) -> String:
 	return path_override if path_override != "" else save_path
 
-func _integral_value(value) -> int:
+static func _integral_value(value) -> int:
 	if value is int:
 		return value
 	if value is float and is_finite(value) and value == floor(value):
