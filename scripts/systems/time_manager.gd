@@ -23,6 +23,8 @@ var _day_summary_manager: Node
 func _ready() -> void:
 	_day = maxi(1, starting_day)
 	_minutes_since_midnight = clampi(starting_minutes, 0, 1439)
+	if _is_client_replica():
+		rpc_id(1, "request_day_sync")
 
 func get_day() -> int:
 	return _day
@@ -85,6 +87,56 @@ func advance_to_next_day() -> bool:
 	_emit_signalbus_day_time()
 	return true
 
+@rpc("any_peer", "call_remote")
+func request_day_sync() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not _sender_is_spawned_player(sender):
+		return
+	rpc_id(sender, "_receive_day_snapshot", get_snapshot())
+
+@rpc("authority", "call_remote")
+func _receive_day_snapshot(snapshot: Dictionary) -> void:
+	if multiplayer.is_server():
+		return
+	load_snapshot(snapshot)
+
+@rpc("any_peer", "call_remote")
+func request_advance_day(viewed_day: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if not _sender_is_spawned_player(multiplayer.get_remote_sender_id()):
+		return
+	if viewed_day != _day:
+		return
+	advance_to_next_day()
+
+func _sender_is_spawned_player(sender: int) -> bool:
+	if sender <= 0 or not is_inside_tree():
+		return false
+	var farm := get_parent()
+	if farm == null:
+		return false
+	for child in farm.get_children():
+		if child is Player and child.get_multiplayer_authority() == sender:
+			return true
+	return false
+
+func _is_client_replica() -> bool:
+	return _game_mode() == 2
+
+func _is_coop_host() -> bool:
+	return _game_mode() == 1
+
+func _game_mode() -> int:
+	if not is_inside_tree():
+		return 0
+	var game_manager := get_tree().root.get_node_or_null("GameManager")
+	if game_manager == null:
+		return 0
+	return int(game_manager.get("current_mode"))
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_advancing:
 		return
@@ -129,6 +181,8 @@ func _get_farming_manager() -> FarmingManager:
 	return _farming_manager
 
 func _emit_signalbus_day_time() -> void:
+	if _is_coop_host():
+		rpc("_receive_day_snapshot", get_snapshot())
 	if not is_inside_tree():
 		return
 	var signal_bus := get_tree().root.get_node_or_null("SignalBus")

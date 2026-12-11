@@ -291,6 +291,39 @@ func request_select_slot(slot_index: int) -> void:
 		inventory.select_slot(slot_index)
 
 @rpc("any_peer", "call_remote")
+func request_buy(item_id: StringName, quantity: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_run_authoritative_transaction(multiplayer.get_remote_sender_id(), true, item_id, quantity)
+
+@rpc("any_peer", "call_remote")
+func request_sell(item_id: StringName, quantity: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_run_authoritative_transaction(multiplayer.get_remote_sender_id(), false, item_id, quantity)
+
+func _run_authoritative_transaction(sender: int, is_buy: bool, item_id: StringName, quantity: int) -> void:
+	if sender <= 0:
+		return
+	var actor := _resolve_sender_player(sender)
+	if actor == null:
+		return
+	var inventory := _resolve_inventory(actor, null)
+	if inventory == null:
+		return
+	_remote_action_context = true
+	_remote_sender_id = sender
+	var result := Result.INVALID_ACTOR
+	if is_buy:
+		result = buy_item(inventory, item_id, quantity)
+	else:
+		result = sell_item(inventory, item_id, quantity)
+	_remote_action_context = false
+	_remote_sender_id = 0
+	if result == Result.OK:
+		rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+
+@rpc("any_peer", "call_remote")
 func request_grid_snapshot() -> void:
 	if not multiplayer.is_server():
 		return

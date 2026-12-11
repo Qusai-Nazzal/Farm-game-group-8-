@@ -11,6 +11,8 @@ var _money: int = DEFAULT_STARTING_MONEY
 
 func _ready() -> void:
 	_money = maxi(0, starting_money)
+	if _is_client_replica():
+		rpc_id(1, "request_money_sync")
 
 func get_money() -> int:
 	return _money
@@ -72,3 +74,35 @@ func _emit_money_changed() -> void:
 		var signal_bus := get_tree().root.get_node_or_null("SignalBus")
 		if signal_bus != null and signal_bus.has_signal("money_changed"):
 			signal_bus.emit_signal("money_changed", _money)
+	if _is_coop_host():
+		rpc("_receive_money", _money)
+
+@rpc("any_peer", "call_remote")
+func request_money_sync() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0:
+		return
+	rpc_id(sender, "_receive_money", _money)
+
+@rpc("authority", "call_remote")
+func _receive_money(amount: int) -> void:
+	if multiplayer.is_server() or amount < 0:
+		return
+	_money = amount
+	_emit_money_changed()
+
+func _is_client_replica() -> bool:
+	return _game_mode() == 2
+
+func _is_coop_host() -> bool:
+	return _game_mode() == 1
+
+func _game_mode() -> int:
+	if not is_inside_tree():
+		return 0
+	var game_manager := get_tree().root.get_node_or_null("GameManager")
+	if game_manager == null:
+		return 0
+	return int(game_manager.get("current_mode"))

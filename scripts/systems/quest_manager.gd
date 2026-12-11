@@ -14,6 +14,8 @@ var _farming_manager: FarmingManager
 
 func _ready() -> void:
 	_connect_farming_manager()
+	if _is_client_replica():
+		rpc_id(1, "request_objective_sync")
 
 func get_progress() -> int:
 	return _progress
@@ -103,14 +105,50 @@ func _on_crop_harvested(_cell: Vector2i, crop_id: StringName, _yield_item_id: St
 
 	if _completed:
 		_attempt_reward_grant()
+		_broadcast_objective_state()
 		return
 
 	_progress = mini(_progress + 1, definition.target_count)
 	objective_progress_changed.emit(definition.objective_id, _progress, definition.target_count)
+	_broadcast_objective_state()
 
 	if _progress >= definition.target_count:
 		_completed = true
 		_attempt_reward_grant()
+		_broadcast_objective_state()
+
+@rpc("any_peer", "call_remote")
+func request_objective_sync() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0:
+		return
+	rpc_id(sender, "_receive_objective_snapshot", get_snapshot())
+
+@rpc("authority", "call_remote")
+func _receive_objective_snapshot(snapshot: Dictionary) -> void:
+	if multiplayer.is_server():
+		return
+	load_snapshot(snapshot)
+
+func _broadcast_objective_state() -> void:
+	if _is_coop_host():
+		rpc("_receive_objective_snapshot", get_snapshot())
+
+func _is_client_replica() -> bool:
+	return _game_mode() == 2
+
+func _is_coop_host() -> bool:
+	return _game_mode() == 1
+
+func _game_mode() -> int:
+	if not is_inside_tree():
+		return 0
+	var game_manager := get_tree().root.get_node_or_null("GameManager")
+	if game_manager == null:
+		return 0
+	return int(game_manager.get("current_mode"))
 
 func _attempt_reward_grant() -> void:
 	if _reward_claimed or definition == null:

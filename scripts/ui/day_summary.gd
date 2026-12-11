@@ -62,12 +62,22 @@ func is_open() -> bool:
 func _on_end_day_requested() -> void:
 	open_panel()
 
+func _on_day_advanced(_new_day: int) -> void:
+	if visible:
+		close_panel(true)
+
 func _on_continue_pressed() -> void:
 	if not visible or _confirming:
 		return
 	_confirming = true
 	if _continue_button != null:
 		_continue_button.disabled = true
+
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+		var client_cycle := _get_day_cycle()
+		if client_cycle != null:
+			client_cycle.rpc_id(1, "request_advance_day", _snapshot_day)
+		return
 
 	var cycle := _get_day_cycle()
 	var advanced := false
@@ -129,6 +139,10 @@ func _connect_day_cycle() -> void:
 		var callable := Callable(self, "_on_end_day_requested")
 		if not cycle.is_connected("end_day_requested", callable):
 			cycle.connect("end_day_requested", callable)
+	if cycle != null and cycle.has_signal("day_advanced"):
+		var advanced_callable := Callable(self, "_on_day_advanced")
+		if not cycle.is_connected("day_advanced", advanced_callable):
+			cycle.connect("day_advanced", advanced_callable)
 
 func _close_other_modals() -> void:
 	for path in [inventory_menu_path, shop_menu_path]:

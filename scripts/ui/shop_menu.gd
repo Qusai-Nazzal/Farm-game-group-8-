@@ -20,6 +20,8 @@ var _buy_rows: Array[Dictionary] = []
 var _sell_rows: Array[Dictionary] = []
 var _rows_database: ItemDatabase
 var _rows_built := false
+var _pending_shop_item: StringName = &""
+var _pending_shop_is_buy: bool = true
 
 @onready var _money_value: Label = %MoneyValue
 @onready var _rows_container: VBoxContainer = %RowsContainer
@@ -89,6 +91,12 @@ func _on_buy_pressed(item_id: StringName) -> void:
 	if manager == null or inventory == null:
 		_set_feedback("Shop unavailable")
 		return
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+		_pending_shop_item = item_id
+		_pending_shop_is_buy = true
+		manager.rpc_id(1, "request_buy", item_id, 1)
+		_set_feedback("Processing...")
+		return
 	var result := manager.buy_item(inventory, item_id, 1)
 	_set_feedback_for_result(true, result, item_id)
 	refresh_shop()
@@ -98,6 +106,12 @@ func _on_sell_pressed(item_id: StringName) -> void:
 	var inventory := _get_inventory()
 	if manager == null or inventory == null:
 		_set_feedback("Shop unavailable")
+		return
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+		_pending_shop_item = item_id
+		_pending_shop_is_buy = false
+		manager.rpc_id(1, "request_sell", item_id, 1)
+		_set_feedback("Processing...")
 		return
 	var result := manager.sell_item(inventory, item_id, 1)
 	_set_feedback_for_result(false, result, item_id)
@@ -282,10 +296,16 @@ func _connect_signals() -> void:
 func _on_money_changed(_new_amount: int) -> void:
 	refresh_shop()
 
-func _on_farming_action_completed(_action: StringName, _cell: Vector2i) -> void:
+func _on_farming_action_completed(action: StringName, _cell: Vector2i) -> void:
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT and (action == &"buy" or action == &"sell") and _pending_shop_item != &"":
+		_set_feedback_for_result(_pending_shop_is_buy, FarmingManager.Result.OK, _pending_shop_item)
+		_pending_shop_item = &""
 	refresh_shop()
 
-func _on_farming_action_failed(_action: StringName, _cell: Vector2i, _reason: int) -> void:
+func _on_farming_action_failed(action: StringName, _cell: Vector2i, reason: int) -> void:
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT and (action == &"buy" or action == &"sell") and _pending_shop_item != &"":
+		_set_feedback_for_result(_pending_shop_is_buy, reason, _pending_shop_item)
+		_pending_shop_item = &""
 	refresh_shop()
 
 func _on_inventory_menu_opened() -> void:
