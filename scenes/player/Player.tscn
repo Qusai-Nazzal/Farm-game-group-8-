@@ -80,6 +80,7 @@ animations = [{
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_v42im"]
 size = Vector2(8, 6)
 
+
 [node name="Player" type="CharacterBody2D" unique_id=1368363294]
 z_index = 1
 collision_layer = 2
@@ -108,3 +109,5 @@ database = ExtResource("5_idb")
 slot_count = 12
 hotbar_slot_count = 4
 populate_starting_inventory_on_ready = true
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]

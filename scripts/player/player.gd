@@ -32,8 +32,22 @@ var _farming_manager: FarmingManager
 
 func _ready() -> void:
 	_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+	_setup_replication()
 	if is_multiplayer_authority():
 		add_to_group(GameManager.LOCAL_PLAYER_GROUP)
+
+func _setup_replication() -> void:
+	# The synchronizer's config is built in code: SceneReplicationConfig
+	# stores its property list internally, so TSCN serialization of the
+	# path list is not reliable across versions.
+	var synchronizer := get_node_or_null("MultiplayerSynchronizer") as MultiplayerSynchronizer
+	if synchronizer == null:
+		return
+	var config := SceneReplicationConfig.new()
+	config.add_property(NodePath(".:position"))
+	config.add_property(NodePath(".:velocity"))
+	config.add_property(NodePath(".:_facing"))
+	synchronizer.replication_config = config
 
 func _physics_process(delta: float) -> void:
 	if not is_multiplayer_authority():

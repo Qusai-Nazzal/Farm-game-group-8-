@@ -4,7 +4,7 @@ extends MultiplayerSpawner
 ## the Farm scene after connecting. Offline and on the host, the local
 ## player (peer 1) is spawned here; remote players arrive replicated.
 ## The camera is retargeted to whichever player this peer actually owns.
-## Remote movement replication arrives in Slice 5.3.
+## Movement replication is handled by each Player's MultiplayerSynchronizer.
 
 const PLAYER_SCENE_PATH := "res://scenes/player/Player.tscn"
 const MAIN_MENU_SCENE_PATH := "res://scenes/main/MainMenu.tscn"

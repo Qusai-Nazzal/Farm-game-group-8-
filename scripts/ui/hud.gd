@@ -30,6 +30,7 @@ var _day_cycle: Node
 var _objective_manager: Node
 var _farming_manager: Node
 var _save_service: Node
+var _bound_inventory: Node
 var _feedback_timer: Timer
 var _feedback_panel: PanelContainer
 
@@ -38,6 +39,8 @@ func _ready() -> void:
 	_find_hotbar_slots()
 	_connect_state_signals()
 	_connect_inventory_signals()
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)
 	_connect_economy_signals()
 	_connect_objective_signals()
 	_connect_farming_signals()
@@ -76,7 +79,20 @@ func _connect_state_signals() -> void:
 		SignalBus.inventory_updated.connect(_refresh_selected_from_inventory)
 
 func _connect_inventory_signals() -> void:
+	_bind_inventory_signals()
+
+func _bind_inventory_signals() -> void:
 	var inventory := _get_inventory()
+	if inventory == _bound_inventory:
+		return
+	if _bound_inventory != null and is_instance_valid(_bound_inventory):
+		var old_selected := Callable(self, "_on_inventory_selected_slot_changed")
+		if _bound_inventory.is_connected("selected_slot_changed", old_selected):
+			_bound_inventory.disconnect("selected_slot_changed", old_selected)
+		var old_changed := Callable(self, "_refresh_selected_from_inventory")
+		if _bound_inventory.is_connected("inventory_changed", old_changed):
+			_bound_inventory.disconnect("inventory_changed", old_changed)
+	_bound_inventory = inventory
 	if inventory == null:
 		return
 	if inventory.has_signal("selected_slot_changed"):
@@ -87,6 +103,16 @@ func _connect_inventory_signals() -> void:
 		var changed_callable := Callable(self, "_refresh_selected_from_inventory")
 		if not inventory.is_connected("inventory_changed", changed_callable):
 			inventory.connect("inventory_changed", changed_callable)
+
+func _on_node_added(node: Node) -> void:
+	if node is Player:
+		# Player._ready (which joins the local_player group) runs after
+		# node_added; rebind next frame when group resolution is valid.
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		_bind_inventory_signals()
+		_refresh_selected_from_inventory()
 
 func _connect_economy_signals() -> void:
 	_economy = get_node_or_null(economy_path) if not economy_path.is_empty() else null
