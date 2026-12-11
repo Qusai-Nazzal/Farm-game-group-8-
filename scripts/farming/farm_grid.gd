@@ -284,6 +284,47 @@ func load_snapshot(snapshot: Dictionary) -> bool:
 	grid_reset.emit()
 	return true
 
+func apply_cell_snapshot(cell: Vector2i, serialized) -> bool:
+	if not is_in_bounds(cell) or not (serialized is Dictionary):
+		return false
+	for required_key in [KEY_TERRAIN, KEY_TILLED, KEY_CROP_ID, KEY_GROWTH_STAGE, KEY_WATERED_TODAY]:
+		if not serialized.has(required_key):
+			return false
+	var terrain := _integral_value(serialized.get(KEY_TERRAIN))
+	if terrain < Terrain.GRASS or terrain > Terrain.BLOCKED:
+		return false
+	if not (serialized.get(KEY_TILLED) is bool) or not (serialized.get(KEY_WATERED_TODAY) is bool):
+		return false
+	var tilled := bool(serialized.get(KEY_TILLED))
+	var watered := bool(serialized.get(KEY_WATERED_TODAY))
+	if watered and not tilled:
+		return false
+	var crop_id := StringName(str(serialized.get(KEY_CROP_ID, "")))
+	var growth_stage := _integral_value(serialized.get(KEY_GROWTH_STAGE))
+	if crop_id == &"":
+		if growth_stage != -1:
+			return false
+	else:
+		if database == null:
+			return false
+		var definition := database.get_crop(crop_id)
+		if definition == null:
+			return false
+		if terrain != Terrain.SOIL_BED or not tilled:
+			return false
+		if growth_stage < 0 or growth_stage > definition.get_mature_stage():
+			return false
+	_ensure_initialized()
+	_cells[cell] = {
+		KEY_TERRAIN: terrain,
+		KEY_TILLED: tilled,
+		KEY_CROP_ID: crop_id,
+		KEY_GROWTH_STAGE: growth_stage,
+		KEY_WATERED_TODAY: watered,
+	}
+	cell_changed.emit(cell)
+	return true
+
 func validate_snapshot(snapshot) -> bool:
 	if not (snapshot is Dictionary):
 		return false

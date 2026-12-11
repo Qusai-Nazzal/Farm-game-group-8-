@@ -43,11 +43,15 @@ const INVALID_CELL := Vector2i(-999, -999)
 
 var _grid: FarmGrid
 var _economy: EconomyManager
+var _remote_action_context: bool = false
+var _remote_sender_id: int = 0
 
 func _ready() -> void:
 	_resolve_dependencies()
 	if _grid != null and not _grid.cell_changed.is_connected(_on_grid_cell_changed):
 		_grid.cell_changed.connect(_on_grid_cell_changed)
+	if _is_client_replica():
+		rpc_id(1, "request_grid_snapshot")
 
 func get_grid() -> FarmGrid:
 	return _resolve_grid()
@@ -88,6 +92,8 @@ func is_cell_in_reach(actor: Node, cell: Vector2i) -> bool:
 	return origin.distance_to(center) <= float(Constants.TILE_SIZE) * 1.75
 
 func till_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:
+	if _is_client_replica():
+		return _fail(ACTION_TILL, cell, Result.INVALID_ACTOR)
 	var resolved_inventory := _resolve_inventory(actor, inventory)
 	var validation := _validate_actor_cell(actor, cell)
 	if validation != Result.OK:
@@ -100,6 +106,8 @@ func till_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -
 	return _complete(ACTION_TILL, cell)
 
 func plant_seed(actor: Node, cell: Vector2i, seed_item_id: StringName, inventory: PlayerInventory = null) -> int:
+	if _is_client_replica():
+		return _fail(ACTION_PLANT, cell, Result.INVALID_ACTOR)
 	var resolved_inventory := _resolve_inventory(actor, inventory)
 	var validation := _validate_actor_cell(actor, cell)
 	if validation != Result.OK:
@@ -124,6 +132,8 @@ func plant_seed(actor: Node, cell: Vector2i, seed_item_id: StringName, inventory
 	return _complete(ACTION_PLANT, cell)
 
 func water_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:
+	if _is_client_replica():
+		return _fail(ACTION_WATER, cell, Result.INVALID_ACTOR)
 	var resolved_inventory := _resolve_inventory(actor, inventory)
 	var validation := _validate_actor_cell(actor, cell)
 	if validation != Result.OK:
@@ -142,6 +152,8 @@ func water_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) 
 	return _complete(ACTION_WATER, cell)
 
 func harvest_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:
+	if _is_client_replica():
+		return _fail(ACTION_HARVEST, cell, Result.INVALID_ACTOR)
 	var resolved_inventory := _resolve_inventory(actor, inventory)
 	var validation := _validate_actor_cell(actor, cell)
 	if validation != Result.OK:
@@ -196,7 +208,7 @@ func apply_selected_item(actor: Node, cell: Vector2i, inventory: PlayerInventory
 			return _fail(ACTION_PLANT, cell, Result.WRONG_TOOL)
 
 func buy_item(inventory: PlayerInventory, item_id: StringName, quantity: int = 1) -> int:
-	if inventory == null:
+	if inventory == null or _is_client_replica():
 		return _fail(ACTION_BUY, INVALID_CELL, Result.INVALID_ACTOR)
 	if quantity <= 0:
 		return _fail(ACTION_BUY, INVALID_CELL, Result.INVALID_QUANTITY)
@@ -223,7 +235,7 @@ func buy_item(inventory: PlayerInventory, item_id: StringName, quantity: int = 1
 	return _complete(ACTION_BUY, INVALID_CELL)
 
 func sell_item(inventory: PlayerInventory, item_id: StringName, quantity: int = 1) -> int:
-	if inventory == null:
+	if inventory == null or _is_client_replica():
 		return _fail(ACTION_SELL, INVALID_CELL, Result.INVALID_ACTOR)
 	if quantity <= 0:
 		return _fail(ACTION_SELL, INVALID_CELL, Result.INVALID_QUANTITY)
@@ -247,19 +259,155 @@ func sell_item(inventory: PlayerInventory, item_id: StringName, quantity: int = 
 	return _complete(ACTION_SELL, INVALID_CELL)
 
 func advance_growth_one_day() -> void:
+	if _is_client_replica():
+		return
 	var grid := _resolve_grid()
 	if grid != null:
 		grid.advance_growth_one_day()
 
+# --- Multiplayer requests (host-authoritative) ---
+
+@rpc("any_peer", "call_remote")
+func request_use_selected_item() -> void:
+	if not multiplayer.is_server():
+		return
+	_run_authoritative_action(multiplayer.get_remote_sender_id(), true)
+
+@rpc("any_peer", "call_remote")
+func request_harvest() -> void:
+	if not multiplayer.is_server():
+		return
+	_run_authoritative_action(multiplayer.get_remote_sender_id(), false)
+
+@rpc("any_peer", "call_remote")
+func request_select_slot(slot_index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var actor := _resolve_sender_player(multiplayer.get_remote_sender_id())
+	if actor == null:
+		return
+	var inventory := _resolve_inventory(actor, null)
+	if inventory != null:
+		inventory.select_slot(slot_index)
+
+@rpc("any_peer", "call_remote")
+func request_grid_snapshot() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0 or _grid == null:
+		return
+	rpc_id(sender, "_receive_grid_snapshot", _grid.get_snapshot())
+
+@rpc("authority", "call_remote")
+func _receive_grid_snapshot(snapshot: Dictionary) -> void:
+	if multiplayer.is_server():
+		return
+	if _grid != null and _grid.validate_snapshot(snapshot):
+		_grid.load_snapshot(snapshot)
+
+@rpc("authority", "call_remote")
+func _receive_cell_state(cell: Vector2i, data: Dictionary) -> void:
+	if multiplayer.is_server():
+		return
+	if _grid != null:
+		_grid.apply_cell_snapshot(cell, data)
+
+@rpc("authority", "call_remote")
+func _receive_inventory_snapshot(snapshot: Dictionary) -> void:
+	if multiplayer.is_server():
+		return
+	var local_player: Node = null
+	var game_manager := get_tree().root.get_node_or_null("GameManager") if is_inside_tree() else null
+	if game_manager != null:
+		local_player = game_manager.call("get_local_player")
+	if local_player == null:
+		return
+	var inventory := local_player.get_node_or_null("PlayerInventory") as PlayerInventory
+	if inventory != null and inventory.validate_snapshot(snapshot):
+		inventory.load_snapshot(snapshot)
+
+@rpc("authority", "call_remote")
+func _receive_action_completed(action: StringName, cell: Vector2i) -> void:
+	if multiplayer.is_server():
+		return
+	action_completed.emit(action, cell)
+
+@rpc("authority", "call_remote")
+func _receive_action_failed(action: StringName, cell: Vector2i, reason: int) -> void:
+	if multiplayer.is_server():
+		return
+	action_failed.emit(action, cell, reason)
+
+func _run_authoritative_action(sender: int, use_selected: bool) -> void:
+	if sender <= 0:
+		return
+	var actor := _resolve_sender_player(sender)
+	if actor == null:
+		return
+	var inventory := _resolve_inventory(actor, null)
+	var cell := get_target_cell(actor)
+	_remote_action_context = true
+	_remote_sender_id = sender
+	var result := Result.INVALID_ACTOR
+	if use_selected:
+		result = apply_selected_item(actor, cell, inventory)
+	else:
+		result = harvest_cell(actor, cell, inventory)
+	_remote_action_context = false
+	_remote_sender_id = 0
+	if result == Result.OK and inventory != null:
+		rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+
+func _resolve_sender_player(sender: int) -> Node:
+	if sender <= 0 or not is_inside_tree():
+		return null
+	var farm := get_parent()
+	if farm == null:
+		return null
+	for child in farm.get_children():
+		if child is Player and child.get_multiplayer_authority() == sender:
+			return child
+	return null
+
+func _cell_to_wire(data: Dictionary) -> Dictionary:
+	var wire := data.duplicate()
+	wire[FarmGrid.KEY_CROP_ID] = str(StringName(wire.get(FarmGrid.KEY_CROP_ID, &"")))
+	return wire
+
+func _is_client_replica() -> bool:
+	return _game_mode() == 2
+
+func _is_coop_host() -> bool:
+	return _game_mode() == 1
+
+func _game_mode() -> int:
+	if not is_inside_tree():
+		return 0
+	var game_manager := get_tree().root.get_node_or_null("GameManager")
+	if game_manager == null:
+		return 0
+	return int(game_manager.get("current_mode"))
+
 func _on_grid_cell_changed(cell: Vector2i) -> void:
 	cell_changed.emit(cell)
+	if _is_coop_host() and _grid != null and _grid.is_in_bounds(cell):
+		rpc("_receive_cell_state", cell, _cell_to_wire(_grid.get_cell(cell)))
 
 func _complete(action: StringName, cell: Vector2i) -> int:
-	action_completed.emit(action, cell)
+	if _remote_action_context:
+		if _remote_sender_id > 0:
+			rpc_id(_remote_sender_id, "_receive_action_completed", action, cell)
+	else:
+		action_completed.emit(action, cell)
 	return Result.OK
 
 func _fail(action: StringName, cell: Vector2i, reason: int) -> int:
-	action_failed.emit(action, cell, reason)
+	if _remote_action_context:
+		if _remote_sender_id > 0:
+			rpc_id(_remote_sender_id, "_receive_action_failed", action, cell, reason)
+	else:
+		action_failed.emit(action, cell, reason)
 	return reason
 
 func _validate_actor_cell(actor: Node, cell: Vector2i) -> int:

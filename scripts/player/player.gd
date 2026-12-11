@@ -34,7 +34,15 @@ func _ready() -> void:
 	_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
 	_setup_replication()
 	if is_multiplayer_authority():
-		add_to_group(GameManager.LOCAL_PLAYER_GROUP)
+		add_to_group(&"local_player")
+
+func _game_mode() -> int:
+	if not is_inside_tree():
+		return 0
+	var game_manager := get_tree().root.get_node_or_null("GameManager")
+	if game_manager == null:
+		return 0
+	return int(game_manager.get("current_mode"))
 
 func _setup_replication() -> void:
 	# The synchronizer's config is built in code: SceneReplicationConfig
@@ -95,13 +103,21 @@ func _try_select_hotbar(event: InputEvent) -> bool:
 	for hotbar_index in 4:
 		var action := StringName("select_hotbar_%d" % (hotbar_index + 1))
 		if event.is_action_pressed(action):
-			return _inventory.select_hotbar_slot(hotbar_index)
+			var selected := _inventory.select_hotbar_slot(hotbar_index)
+			if selected and _game_mode() == 2:
+				var manager := _get_farming_manager()
+				if manager != null:
+					manager.rpc_id(1, "request_select_slot", hotbar_index)
+			return selected
 	return false
 
 func _use_selected_item_on_target() -> bool:
 	var manager := _get_farming_manager()
 	if manager == null or _inventory == null:
 		return false
+	if _game_mode() == 2:
+		manager.rpc_id(1, "request_use_selected_item")
+		return true
 	var cell := manager.get_target_cell(self)
 	return manager.apply_selected_item(self, cell, _inventory) == FarmingManager.Result.OK
 
@@ -109,6 +125,9 @@ func _try_harvest_target() -> bool:
 	var manager := _get_farming_manager()
 	if manager == null or _inventory == null:
 		return false
+	if _game_mode() == 2:
+		manager.rpc_id(1, "request_harvest")
+		return true
 	var cell := manager.get_target_cell(self)
 	return manager.harvest_cell(self, cell, _inventory) == FarmingManager.Result.OK
 
