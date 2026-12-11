@@ -49,7 +49,7 @@ func _on_continue_pressed() -> void:
 	if _transitioning or _confirming_new_game:
 		return
 	if not SaveService.validate_save_file():
-		_set_feedback("Save file is invalid")
+		_set_feedback("Save file is invalid" if SaveService.has_save_file() else "No save found")
 		_refresh_continue_button()
 		return
 	_set_feedback("")

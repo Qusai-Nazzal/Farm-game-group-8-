@@ -114,7 +114,12 @@ func save_game(path_override: String = "") -> bool:
 		file.close()
 		DirAccess.remove_absolute(temp_path)
 		return false
+	file.flush()
+	var write_error := file.get_error()
 	file.close()
+	if write_error != OK:
+		DirAccess.remove_absolute(temp_path)
+		return false
 	if DirAccess.rename_absolute(temp_path, path) != OK:
 		DirAccess.remove_absolute(temp_path)
 		return false
@@ -129,7 +134,10 @@ func load_game(path_override: String = "") -> bool:
 		return false
 	var text := file.get_as_text()
 	file.close()
-	var parsed = JSON.parse_string(text)
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return false
+	var parsed = json.data
 	if not (parsed is Dictionary):
 		return false
 	return restore_snapshot(parsed)
@@ -151,7 +159,10 @@ static func validate_save_file(path_override: String = "") -> bool:
 	file.close()
 	if text.strip_edges().is_empty():
 		return false
-	var parsed = JSON.parse_string(text)
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return false
+	var parsed = json.data
 	if not (parsed is Dictionary):
 		return false
 	if _integral_value(parsed.get("version", -1)) != SAVE_VERSION:
