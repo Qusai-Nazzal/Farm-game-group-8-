@@ -24,3 +24,7 @@ Thumbs.db
 
 # Local evaluation-only material (never commit third-party eval assets)
 eval/
+
+# Local TheTogi vendor assets (separately acquired; never commit raw assets.
+# See docs/thetogi_vendor_setup.md)
+/vendor/thetogi/

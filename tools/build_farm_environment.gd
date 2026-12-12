@@ -10,6 +10,10 @@ extends Node
 
 const FARM_SCENE := "res://scenes/world/Farm.tscn"
 const NEW_TILESET := "res://resources/tilesets/farm_tileset_v2.tres"
+# E.4: ground terrain comes from the vendor TheTogi TileSet (see
+# docs/thetogi_vendor_setup.md); soil/decorations keep farm_tileset_v2
+# (soil, crops, fences, house, trees unchanged this slice).
+const GROUND_TILESET := "res://resources/tilesets/farm_ground_thetogi.tres"
 const BLOCKER_COORD := Vector2i(3, 3)
 
 var _rng := RandomNumberGenerator.new()
@@ -28,7 +32,12 @@ func _ready() -> void:
 	var decor := farm.get_node("DecorationsLayer") as TileMapLayer
 	var collision := farm.get_node("CollisionLayer") as TileMapLayer
 	var new_ts := load(NEW_TILESET) as TileSet
-	ground.tile_set = new_ts
+	var ground_ts := load(GROUND_TILESET) as TileSet
+	if ground_ts == null:
+		push_error("TheTogi ground TileSet missing (%s) — run tools/build_thetogi_ground_tileset.gd with the vendor pack installed (docs/thetogi_vendor_setup.md)" % GROUND_TILESET)
+		get_tree().quit(1)
+		return
+	ground.tile_set = ground_ts
 	soil.tile_set = new_ts
 	decor.tile_set = new_ts
 	# Collision stays physical but must not render (its Kenney tiles would
@@ -39,7 +48,8 @@ func _ready() -> void:
 	# tint it to the same base green so any edge gaps stay invisible.
 	var grass_base := farm.get_node_or_null("GrassBase") as Polygon2D
 	if grass_base != null:
-		grass_base.color = Color(0.435, 0.749, 0.29)
+		# Matched to the TheTogi grass base tone (edge gaps only).
+		grass_base.color = Color(0.36, 0.64, 0.30)
 
 	var size: Vector2i = grid.get("grid_size")
 	var path_cells: Dictionary = {}
@@ -53,14 +63,21 @@ func _ready() -> void:
 		path_cells[Vector2i(8, y)] = true
 	for y in range(16, 20):
 		path_cells[Vector2i(35, y)] = true
-	# ground pass: paths + house footprint in dirt, grass variants elsewhere
-	var grass_slots: Array[Vector2i] = [Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 1), Vector2i(3, 1)]
+	# ground pass (TheTogi vendor atlas coords, see
+	# tools/build_thetogi_ground_tileset.gd): cobble paths, dirt house
+	# footprint, near-uniform grass (75/25 two-tile scatter avoids the
+	# quilting the contrastier dense grass tile caused in E.3).
+	var cobble_slots: Array[Vector2i] = [Vector2i(8, 0), Vector2i(1, 2)]
+	var dirt_slots: Array[Vector2i] = [Vector2i(6, 0), Vector2i(7, 0)]
+	var grass_slots: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 0), Vector2i(0, 0), Vector2i(1, 0)]
 	for y in size.y:
 		for x in size.x:
 			var cell := Vector2i(x, y)
 			var coord: Vector2i
-			if house_rect.has_point(cell) or path_cells.has(cell):
-				coord = Vector2i((x + y) % 2, 0)
+			if house_rect.has_point(cell):
+				coord = dirt_slots[(x + y) % 2]
+			elif path_cells.has(cell):
+				coord = cobble_slots[(x + y) % 2]
 			else:
 				coord = grass_slots[absi(hash(cell)) % grass_slots.size()]
 			ground.set_cell(cell, 0, coord)

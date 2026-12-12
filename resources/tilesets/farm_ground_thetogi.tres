@@ -1,0 +1,26 @@
+[gd_resource type="TileSet" format=3]
+
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/tilesets/ground_tileset.png" id="1_6o27g"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ykopi"]
+texture = ExtResource("1_6o27g")
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+0:4/0 = 0
+6:0/0 = 0
+7:0/0 = 0
+6:1/0 = 0
+3:1/0 = 0
+2:1/0 = 0
+8:0/0 = 0
+1:2/0 = 0
+2:2/0 = 0
+9:2/0 = 0
+0:5/0 = 0
+1:5/0 = 0
+8:4/0 = 0
+9:4/0 = 0
+
+[resource]
+sources/0 = SubResource("TileSetAtlasSource_ykopi")

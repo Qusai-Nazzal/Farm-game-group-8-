@@ -134,6 +134,25 @@ practice: *“Pixel art and fonts by Kenney (kenney.nl), CC0 1.0.”*
   The Kenney `Tiny` series is used instead because it is CC0 and provides
   consistent farm, town, and interior art.
 
+### TheTogi Starter Village (vendor-local, NOT committed)
+
+- **Author:** TheTogi
+- **Version:** v2.0.1 (full pack, `starter_village_v2.0.1_full.zip`, 5,701,895 bytes)
+- **Source:** https://thetogi.itch.io/starter-village
+- **License:** Free license (see pack `LICENSE.txt`, kept in the local vendor
+  copy): use in personal/commercial games and modify/recolor/edit permitted;
+  **resell/redistribute of the assets themselves (original or modified) is
+  prohibited**; no AI training; no NFT/crypto. Credit appreciated:
+  “Art by TheTogi”.
+- **Distribution:** separately acquired per developer into the gitignored
+  `vendor/thetogi/StarterVillage/` folder — see
+  `docs/thetogi_vendor_setup.md`. No raw or modified pack pixels are tracked
+  in this repository; `resources/tilesets/farm_ground_thetogi.tres` only
+  references vendor atlas coordinates.
+- **Used for:** production farm ground terrain (grass, dirt, cobblestone)
+  from Phase E.4. Soil/crops/fences/trees/farmhouse remain original art in
+  this slice.
+
 ### Stardew Valley assets
 
 - Not used. All Stardew Valley artwork, characters, music, UI, and maps are
