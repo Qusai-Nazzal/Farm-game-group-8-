@@ -3,6 +3,22 @@
 [ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="1_theme"]
 [ext_resource type="Script" path="res://scripts/ui/oliver_dialogue_panel.gd" id="2_script"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_input"]
+content_margin_left = 16.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.35, 0.32, 0.28, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.8980392, 0.72156864, 0.3019608, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [node name="DialoguePanel" type="CanvasLayer"]
 layer = 15
 visible = false
@@ -54,6 +70,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(340, 110)
 layout_mode = 2
 size_flags_vertical = 3
+bbcode_enabled = true
 scroll_following = true
 
 [node name="InputRow" type="HBoxContainer" parent="Root/Panel/Margin/Body"]
@@ -64,8 +81,13 @@ theme_override_constants/separation = 8
 [node name="InputLine" type="LineEdit" parent="Root/Panel/Margin/Body/InputRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 36)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_input")
+theme_override_styles/focus = SubResource("StyleBoxFlat_input")
+theme_override_styles/read_only = SubResource("StyleBoxFlat_input")
 layout_mode = 2
 size_flags_horizontal = 3
+alignment = 1
 placeholder_text = "Say something..."
 
 [node name="SendButton" type="Button" parent="Root/Panel/Margin/Body/InputRow"]
@@ -74,6 +96,12 @@ custom_minimum_size = Vector2(90, 36)
 layout_mode = 2
 focus_mode = 0
 text = "Send"
+
+[node name="HintLabel" type="Label" parent="Root/Panel/Margin/Body"]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Enter to send  |  Esc to close"
+horizontal_alignment = 1
 
 [node name="CloseButton" type="Button" parent="Root/Panel/Margin/Body"]
 unique_name_in_owner = true

@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 		close_conversation()
 
 func start_conversation(peer_id: int) -> bool:
-	if _is_open:
+	if _is_open or _is_other_modal_open():
 		return false
 	_active_peer_id = peer_id
 	_is_open = true
@@ -86,6 +86,17 @@ func is_conversation_open() -> bool:
 
 func get_history() -> Array:
 	return _history.duplicate()
+
+func _is_other_modal_open() -> bool:
+	var farm := get_parent()
+	var main_node := farm.get_parent() if farm != null else null
+	if main_node == null:
+		return false
+	for modal_name in ["InventoryMenu", "ShopMenu", "DaySummary", "PauseMenu"]:
+		var modal := main_node.get_node_or_null(modal_name)
+		if modal != null and bool(modal.get("visible")):
+			return true
+	return false
 
 func _on_talk_requested() -> void:
 	var peer_id := 1

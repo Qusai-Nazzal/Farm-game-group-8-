@@ -9,6 +9,7 @@ const MAIN_MENU_SCENE_PATH := "res://scenes/main/MainMenu.tscn"
 @export var inventory_menu_path: NodePath = NodePath("../InventoryMenu")
 @export var shop_menu_path: NodePath = NodePath("../ShopMenu")
 @export var day_summary_path: NodePath = NodePath("../DaySummary")
+@export var dialogue_panel_path: NodePath = NodePath("../Farm/OliverService/DialoguePanel")
 @export var save_service_path: NodePath = NodePath("../SaveService")
 @export var close_action: StringName = &"pause_game"
 @export var inventory_action: StringName = &"open_inventory"
@@ -210,7 +211,7 @@ func _connect_buttons() -> void:
 		_cancel_return_button.pressed.connect(_on_cancel_return_pressed)
 
 func _is_other_modal_open() -> bool:
-	for path in [inventory_menu_path, shop_menu_path, day_summary_path]:
+	for path in [inventory_menu_path, shop_menu_path, day_summary_path, dialogue_panel_path]:
 		if path.is_empty():
 			continue
 		var modal := get_node_or_null(path)

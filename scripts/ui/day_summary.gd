@@ -10,6 +10,7 @@ signal summary_closed
 @export var inventory_menu_path: NodePath = NodePath("../InventoryMenu")
 @export var shop_menu_path: NodePath = NodePath("../ShopMenu")
 @export var pause_menu_path: NodePath = NodePath("../PauseMenu")
+@export var dialogue_panel_path: NodePath = NodePath("../Farm/OliverService/DialoguePanel")
 @export var close_action: StringName = &"pause_game"
 @export var end_day_action: StringName = &"end_day"
 @export var inventory_action: StringName = &"open_inventory"
@@ -35,7 +36,7 @@ func _ready() -> void:
 	_connect_day_cycle()
 
 func open_panel() -> void:
-	if visible or _confirming or _is_pause_open():
+	if visible or _confirming or _is_pause_open() or _is_dialogue_open():
 		return
 	_close_other_modals()
 	_capture_snapshot()
@@ -172,6 +173,12 @@ func _get_objective_manager() -> Node:
 	if objective_manager_path.is_empty():
 		return null
 	return get_node_or_null(objective_manager_path)
+
+func _is_dialogue_open() -> bool:
+	if dialogue_panel_path.is_empty():
+		return false
+	var dialogue_panel := get_node_or_null(dialogue_panel_path)
+	return dialogue_panel != null and bool(dialogue_panel.get("visible"))
 
 func _is_pause_open() -> bool:
 	if pause_menu_path.is_empty():

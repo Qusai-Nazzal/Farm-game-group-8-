@@ -29,15 +29,20 @@ func open_dialogue() -> void:
 		_input_line.grab_focus()
 
 func close_dialogue() -> void:
-	visible = false
 	if _input_line != null:
+		if _input_line.has_focus():
+			_input_line.release_focus()
 		_input_line.text = ""
+	visible = false
 
 func append_message(role: String, text: String) -> void:
 	if _history_label == null:
 		return
-	var prefix := "Oliver: " if role == "oliver" else "You: "
-	_history_label.append_text(prefix + text + "\n")
+	var escaped := text.replace("[", "\\[")
+	if role == "oliver":
+		_history_label.append_text("[color=#ffcf87]Oliver:[/color] " + escaped + "\n\n")
+	else:
+		_history_label.append_text("[color=#9fd8ff]You:[/color] " + escaped + "\n\n")
 
 func _on_message_appended(role: String, text: String) -> void:
 	append_message(role, text)
@@ -56,11 +61,14 @@ func _handle_submit() -> void:
 		return
 	_input_line.text = ""
 	message_submitted.emit(trimmed)
+	_input_line.grab_focus()
 
 func _on_close_pressed() -> void:
 	user_closed_dialogue.emit()
 
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("pause_game"):
+func _input(event: InputEvent) -> void:
+	# _input runs before GUI handling, so Esc closes in one press even
+	# while the LineEdit has focus (which would otherwise consume it).
+	if visible and (event.is_action_pressed("pause_game") or event.is_action_pressed("ui_cancel")):
 		user_closed_dialogue.emit()
 		get_viewport().set_input_as_handled()
