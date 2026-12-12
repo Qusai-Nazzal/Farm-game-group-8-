@@ -1451,6 +1451,209 @@ func _make_menu_art_v2() -> void:
 	_speckle(bk, Rect2i(580, 328, 60, 26), [C("#6FBF4A")], 20, 905)
 	_save(bk, "assets/ui/menu_backdrop.png")
 
+func _make_menu_art_v3() -> void:
+	# E.6 original title illustration (overwrites menu_backdrop.png): layered
+	# golden-hour countryside vista composed AROUND the centred menu panel
+	# (panel covers x170-470, y84-360): farmhouse focal point in the left
+	# strip, big oak with swing in the right strip, winding path from the
+	# door, rolling fields, warm sky. Painted from scratch in code; no
+	# third-party assets. Drifting cloud sprites remain scene nodes above.
+	var bk := _img(640, 360)
+	var ink := C("#2E1B0E")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	# Sky: three-stop gradient, banded every 4 rows for a matte pixel feel.
+	var sky_top := C("#4FA8DC")
+	var sky_mid := C("#8FD0EE")
+	var sky_low := C("#F7DFA8")
+	for y in 210:
+		var c: Color
+		if y < 84:
+			c = sky_top.lerp(sky_mid, float(y) / 84.0)
+		elif y < 168:
+			c = sky_mid.lerp(sky_low, float(y - 84) / 84.0)
+		else:
+			c = sky_low
+		_rect(bk, 0, y, 640, 4, c)
+	# Sun top-right (clear of the centred title), stepped glow + short rays.
+	for ring in [[48, C("#FFF3C4")], [39, C("#FFE9A8")], [29, C("#FFD76A")], [19, C("#FFF6D8")]]:
+		_blob(bk, 578, 54, ring[0], ring[1])
+	for ray in [Vector2i(0, -56), Vector2i(38, -36), Vector2i(52, -6), Vector2i(40, 26), Vector2i(-14, 52)]:
+		_line_px(bk, Vector2i(578, 54), Vector2i(578 + ray.x, 54 + ray.y), C("#FFE9A8"))
+	# Painted clouds (static layer under the drifting cloud sprites):
+	# puffy clusters, shaded bellies, kept out of the central title band.
+	for cl in [[92, 66, 26], [150, 78, 18], [452, 120, 16], [520, 108, 20]]:
+		_rect(bk, cl[0] - cl[2], cl[1] + 4, cl[2] * 2, 7, C("#CFE8F5"))
+		_blob(bk, cl[0] - cl[2] + 8, cl[1] + 2, 10, C("#FFFFFF"))
+		_blob(bk, cl[0], cl[1] - 4, cl[2], C("#FFFFFF"))
+		_blob(bk, cl[0] + cl[2] - 8, cl[1] + 2, 11, C("#FFFFFF"))
+	# Distant birds.
+	for bp in [Vector2i(150, 58), Vector2i(180, 46), Vector2i(300, 84), Vector2i(452, 68)]:
+		_px(bk, bp.x - 3, bp.y, ink)
+		_px(bk, bp.x - 2, bp.y - 1, ink)
+		_px(bk, bp.x - 1, bp.y - 2, ink)
+		_px(bk, bp.x, bp.y - 1, ink)
+		_px(bk, bp.x + 1, bp.y - 2, ink)
+		_px(bk, bp.x + 2, bp.y - 1, ink)
+		_px(bk, bp.x + 3, bp.y, ink)
+	# Far + near hill ridges.
+	for x in 640:
+		var far_y := int(170.0 + sin(float(x) * 0.016) * 9.0 + sin(float(x) * 0.005 + 2.0) * 8.0)
+		for y in range(far_y, 360):
+			_px(bk, x, y, C("#86B872"))
+		var near_y := int(202.0 + sin(float(x) * 0.010 + 1.2) * 9.0)
+		for y in range(near_y, 360):
+			_px(bk, x, y, C("#5CA93E"))
+	# Tree line on the near ridge: mixed silhouettes at authored spots.
+	for spot in [[36, 0], [88, 1], [150, 0], [300, 1], [420, 0], [552, 1], [604, 0]]:
+		var tx: int = spot[0]
+		var base_y := int(202.0 + sin(float(tx) * 0.010 + 1.2) * 9.0)
+		if int(spot[1]) == 0:
+			for row in range(5):
+				var half_w := 3 + row * 3
+				_rect(bk, tx - half_w, base_y - 22 + row * 4, half_w * 2, 4, C("#2E5C22"))
+				_rect(bk, tx - half_w, base_y - 22 + row * 4, half_w * 2, 1, C("#4E9434"))
+			_rect(bk, tx - 1, base_y - 2, 3, 6, C("#6E4520"))
+		else:
+			_blob(bk, tx, base_y - 10, 13, C("#2E5C22"))
+			_blob(bk, tx, base_y - 12, 11, C("#3E7C2E"))
+			_speckle(bk, Rect2i(tx - 11, base_y - 22, 22, 12), [C("#6FBF4A")], 7, tx)
+			_rect(bk, tx - 1, base_y - 2, 3, 5, C("#6E4520"))
+	# Meadow base.
+	_rect(bk, 0, 240, 640, 120, C("#69B447"))
+	_speckle(bk, Rect2i(0, 240, 640, 50), [C("#5CA93E"), C("#8FD45F")], 380, 910)
+	# Golden wheat field (right-mid) with curved top edge + row striping.
+	for x in range(468, 640):
+		var top_y := int(256.0 + sin(float(x - 468) * 0.05) * 5.0)
+		for y in range(top_y, 322):
+			_px(bk, x, y, C("#E3B341"))
+	for fy in range(264, 322, 9):
+		for fx in range(474, 638, 7):
+			_px(bk, fx, fy, C("#C9962E"))
+			_px(bk, fx + 3, fy + 4, C("#C9962E"))
+	# Hay bales in the wheat field.
+	for bale in [Vector2i(522, 298), Vector2i(592, 312)]:
+		_blob(bk, bale.x, bale.y, 11, C("#C9962E"))
+		_blob(bk, bale.x, bale.y, 9, C("#E3B341"))
+		_blob(bk, bale.x - 2, bale.y - 2, 5, C("#EFC65E"))
+	# Winding dirt path: house door (x~92,y292) curving toward bottom edge.
+	for y in range(290, 360):
+		var t := float(y - 290) / 70.0
+		var cx := int(92.0 + t * 88.0 + sin(t * 5.2) * 7.0)
+		var half_w := int(8.0 + t * 20.0)
+		_rect(bk, cx - half_w, y, half_w * 2, 1, C("#D9B77C"))
+	_speckle(bk, Rect2i(74, 292, 150, 68), [C("#C7A15E"), C("#EAD39B")], 260, 911)
+	# Farmhouse focal point (left strip): stone base, timber walls, steep
+	# shingled roof, lit windows with flower boxes, plank door, lantern.
+	_rect(bk, 34, 276, 114, 16, C("#9AA3A8"))
+	_speckle(bk, Rect2i(36, 278, 110, 12), [C("#7C868E"), C("#B9C2C8")], 60, 912)
+	_rect(bk, 38, 228, 106, 48, C("#F2E3C2"))
+	for bx in [38, 58, 78, 98, 118, 141]:
+		_rect(bk, bx, 228, 3, 48, C("#7A5230"))
+	_rect(bk, 38, 228, 106, 3, C("#7A5230"))
+	_rect(bk, 38, 252, 106, 3, C("#7A5230"))
+	_rect(bk, 38, 226, 106, 3, C("#8A5A33"))
+	# Roof: trapezoid rows, alternating shingle shades + ridge highlight.
+	for ry in range(12):
+		var half_w2 := int(lerp(20.0, 62.0, float(ry) / 11.0))
+		var ry_y := 182 + ry * 4
+		_rect(bk, 91 - half_w2, ry_y, half_w2 * 2, 4, C("#B5543C") if ry % 2 == 0 else C("#A84B35"))
+		_rect(bk, 91 - half_w2, ry_y, half_w2 * 2, 1, C("#D97B5F"))
+	_rect(bk, 68, 178, 46, 4, C("#7A3B2A"))
+	# Chimney + drifting smoke.
+	_rect(bk, 118, 168, 12, 32, C("#9AA3A8"))
+	_rect(bk, 118, 168, 12, 3, C("#C9D2D8"))
+	_blob(bk, 126, 160, 5, C("#E8E4DA"))
+	_blob(bk, 134, 150, 6, C("#EFEBE0"))
+	_blob(bk, 144, 140, 7, C("#F6F2E6"))
+	# Door with mini-gable, stone step, handle; lantern beside it.
+	_rect(bk, 82, 252, 18, 40, ink)
+	_rect(bk, 83, 253, 16, 39, C("#7A5230"))
+	for lx in [87, 92, 97]:
+		_rect(bk, lx, 253, 1, 39, C("#5C3A21"))
+	_px(bk, 96, 274, C("#FFC93C"))
+	_rect(bk, 76, 246, 30, 3, C("#A84B35"))
+	_rect(bk, 78, 292, 26, 4, C("#9AA3A8"))
+	_rect(bk, 104, 258, 3, 26, C("#54341A"))
+	_rect(bk, 102, 250, 8, 10, ink)
+	_rect(bk, 103, 251, 6, 8, C("#FFE9A8"))
+	_px(bk, 105, 254, C("#FFC93C"))
+	_px(bk, 107, 254, C("#FFC93C"))
+	# Lit windows with cross frames + flower boxes.
+	for wx in [48, 112]:
+		_rect(bk, wx, 240, 16, 14, ink)
+		_rect(bk, wx + 1, 241, 14, 12, C("#FFD76A"))
+		_rect(bk, wx + 7, 241, 2, 12, ink)
+		_rect(bk, wx + 1, 246, 14, 2, ink)
+		_rect(bk, wx - 1, 254, 18, 4, C("#8A5A33"))
+		for fdx in [wx + 1, wx + 6, wx + 11]:
+			_px(bk, fdx, 253, C("#D94F3D"))
+			_px(bk, fdx + 2, 252, C("#FF9EBB"))
+	# Woodpile right of the house + barrel on its left.
+	for ly in range(3):
+		_rect(bk, 150, 278 + ly * 5, 18, 4, C("#8A5A33") if ly % 2 == 0 else C("#7A5230"))
+		_px(bk, 151, 279 + ly * 5, C("#E3C98F"))
+		_px(bk, 166, 279 + ly * 5, C("#E3C98F"))
+	_rect(bk, 18, 268, 13, 24, C("#B0814E"))
+	_rect(bk, 18, 272, 13, 2, C("#5C3A21"))
+	_rect(bk, 18, 284, 13, 2, C("#5C3A21"))
+	# Big foreground oak (right strip) with swing.
+	_rect(bk, 556, 248, 20, 112, C("#6E4520"))
+	_rect(bk, 556, 248, 7, 112, C("#8A5A33"))
+	_rect(bk, 546, 344, 40, 16, C("#54341A"))
+	_line_px(bk, Vector2i(566, 256), Vector2i(522, 216), C("#6E4520"))
+	_line_px(bk, Vector2i(566, 256), Vector2i(522, 217), C("#6E4520"))
+	_line_px(bk, Vector2i(570, 254), Vector2i(612, 222), C("#6E4520"))
+	for blob in [[560, 150, 54], [505, 188, 40], [618, 182, 42], [568, 208, 38]]:
+		_blob(bk, blob[0] + 3, blob[1] + 3, blob[2], C("#2E5C22"))
+	for blob2 in [[560, 148, 51], [505, 186, 37], [618, 180, 39], [568, 206, 35]]:
+		_blob(bk, blob2[0], blob2[1], blob2[2], C("#3E7C2E"))
+	_speckle(bk, Rect2i(476, 104, 150, 90), [C("#6FBF4A"), C("#8FD45F")], 340, 913)
+	for ap in [Vector2i(520, 170), Vector2i(548, 140), Vector2i(596, 166), Vector2i(530, 210), Vector2i(606, 205), Vector2i(566, 126)]:
+		_px(bk, ap.x, ap.y, C("#D94F3D"))
+		_px(bk, ap.x, ap.y - 1, C("#FF8A75"))
+	_line_px(bk, Vector2i(522, 222), Vector2i(514, 272), C("#8A5A33"))
+	_line_px(bk, Vector2i(542, 220), Vector2i(538, 272), C("#8A5A33"))
+	_rect(bk, 508, 272, 36, 4, C("#B0814E"))
+	_rect(bk, 508, 272, 36, 1, C("#C99B66"))
+	# Foreground fence receding at bottom-right + post lantern by the path.
+	for i in 5:
+		var fx4 := 478 + i * 36
+		var fh := 22 - i * 2
+		_rect(bk, fx4, 330 - i * 3, 4, fh, C("#8A5A33"))
+		_px(bk, fx4, 330 - i * 3, ink)
+	_line_px(bk, Vector2i(480, 336), Vector2i(634, 322), C("#B0814E"))
+	_line_px(bk, Vector2i(480, 337), Vector2i(634, 323), C("#B0814E"))
+	_line_px(bk, Vector2i(480, 346), Vector2i(634, 332), C("#B0814E"))
+	_line_px(bk, Vector2i(480, 347), Vector2i(634, 333), C("#B0814E"))
+	_rect(bk, 196, 296, 3, 34, C("#54341A"))
+	_rect(bk, 193, 288, 9, 11, ink)
+	_rect(bk, 194, 289, 7, 9, C("#FFE9A8"))
+	_px(bk, 196, 292, C("#FFC93C"))
+	_px(bk, 199, 292, C("#FFC93C"))
+	_px(bk, 197, 295, C("#FFC93C"))
+	# Foreground band: darker grass, tufts, flower clusters, corner bushes.
+	_rect(bk, 0, 332, 640, 28, C("#4E9434"))
+	for i in 70:
+		var gx := rng.randi_range(2, 636)
+		var gy := rng.randi_range(334, 354)
+		_px(bk, gx, gy, C("#3E7C2E"))
+		_px(bk, gx - 1, gy - 2, C("#6FBF4A"))
+		_px(bk, gx + 1, gy - 3, C("#6FBF4A"))
+	for i in 46:
+		var fx5 := rng.randi_range(4, 636)
+		var fy5 := rng.randi_range(336, 356)
+		var fc2: Color = [C("#FFFFFF"), C("#FFC93C"), C("#FF9EBB")][rng.randi_range(0, 2)]
+		_px(bk, fx5, fy5, fc2)
+		_px(bk, fx5, fy5 - 1, fc2)
+		_px(bk, fx5, fy5 + 1, C("#3E7C2E"))
+	for bc in [[16, 346, 16], [624, 344, 18], [592, 354, 12]]:
+		_blob(bk, bc[0], bc[1] + 2, bc[2], C("#2E5C22"))
+		_blob(bk, bc[0], bc[1], bc[2] - 1, C("#3E7C2E"))
+	_speckle(bk, Rect2i(0, 332, 60, 26), [C("#6FBF4A")], 20, 914)
+	_speckle(bk, Rect2i(580, 330, 60, 26), [C("#6FBF4A")], 20, 915)
+	_save(bk, "assets/ui/menu_backdrop.png")
+
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
 	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
@@ -1465,6 +1668,7 @@ func _init() -> void:
 	_make_env()
 	_make_menu_art()
 	_make_menu_art_v2()
+	_make_menu_art_v3()
 	_make_daypart_icons()
 	_make_farm_tiles()
 	_farmer_anim_sheet()
