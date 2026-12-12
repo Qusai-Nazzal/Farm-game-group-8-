@@ -401,6 +401,9 @@ func _receive_initial_sync(bundle: Dictionary) -> void:
 		var inventory := local_player.get_node_or_null("PlayerInventory") as PlayerInventory
 		if inventory != null:
 			inventory.load_snapshot(bundle["inventory"])
+	var oliver_service := _find_sibling("OliverService")
+	if oliver_service != null and bundle.has("memory"):
+		oliver_service.call("load_memory_snapshot_for_slot", "client", bundle.get("memory", {}))
 	_apply_players_state(bundle["players"] as Array)
 	game_manager.set("session_token", int(bundle["token"]))
 	game_manager.set("session_ready", true)
@@ -464,6 +467,10 @@ func _build_initial_bundle(actor: Node, inventory: PlayerInventory) -> Dictionar
 	var day_cycle := _find_sibling("DayCycleManager")
 	var objective := _find_sibling("ObjectiveManager")
 	var daily := _find_sibling("DaySummaryManager")
+	var oliver_service := _find_sibling("OliverService")
+	var memory_snap: Dictionary = {}
+	if oliver_service != null:
+		memory_snap = oliver_service.call("get_memory_snapshot_for_slot", "client")
 	return {
 		"version": SYNC_VERSION,
 		"token": _session_token(),
@@ -473,6 +480,7 @@ func _build_initial_bundle(actor: Node, inventory: PlayerInventory) -> Dictionar
 		"objective": objective.call("get_snapshot") if objective != null else {},
 		"day_summary": daily.call("get_snapshot") if daily != null else {},
 		"inventory": inventory.get_snapshot(),
+		"memory": memory_snap,
 		"players": _players_state_snapshot(),
 	}
 
@@ -522,6 +530,14 @@ func _validate_initial_bundle(bundle) -> bool:
 	var inventory := local_player.get_node_or_null("PlayerInventory") as PlayerInventory
 	if inventory == null or not inventory.validate_snapshot(bundle.get("inventory")):
 		return false
+	if bundle.has("memory"):
+		var memory_value = bundle.get("memory")
+		if not (memory_value is Dictionary):
+			return false
+		if not (memory_value as Dictionary).is_empty():
+			var oliver_service := _find_sibling("OliverService")
+			if oliver_service == null or not bool(oliver_service.call("validate_memory_snapshot", memory_value)):
+				return false
 	var players = bundle.get("players")
 	if not (players is Array):
 		return false

@@ -15,9 +15,12 @@ signal conversation_closed(peer_id: int)
 signal generation_state_changed(busy: bool)
 
 const BREAK_RANGE := 96.0
+const MEMORY_SCHEMA_VERSION := 1
+const MAX_RECENT_TOPICS := 4
+const TOPICS_ALLOWLIST: Array[String] = ["farming", "planting", "watering", "harvesting", "crops", "inventory", "shop", "objectives", "daily_routine", "general_conversation"]
 const MODEL_PATH := "hf://NobodyWho/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q4_K_M.gguf"
 const GENERATION_TIMEOUT_SECONDS := 20.0
-const SYSTEM_PROMPT := "You are Farmer Oliver, a friendly retired farmer mentor in a cozy farming game. Answer in 1-3 short warm sentences. Only use facts from the supplied game context; never invent prices, items, weather, crops, or events. If you are unsure, say so kindly."
+const SYSTEM_PROMPT := "You are Farmer Oliver, a friendly retired farmer mentor in a cozy farming game. Answer in 1-3 short warm sentences. Only use facts from the supplied game context; never invent prices, items, weather, crops, or events. If you are unsure, say so kindly. The context may include a Relationship memory line summarizing real saved facts (how often you have spoken, when you met, when you last spoke, recent topics). Use it naturally and sparingly; never invent specific past words or events beyond those facts."
 const CLIENT_ONLY_LINE := "Oliver is listening on the host's farm for now — full conversations arrive in a later update."
 
 @export var prompt_resource: OliverPrompt
@@ -35,6 +38,8 @@ var _generating: bool = false
 var _generation_id: int = 0
 var _generation_timer: Timer
 var _pending_player_text: String = ""
+var _memories: Dictionary = {}
+var _memory_at_open: Dictionary = {}
 
 @onready var _panel: DialoguePanel = $DialoguePanel
 
@@ -67,6 +72,15 @@ func start_conversation(peer_id: int) -> bool:
 		return false
 	_active_peer_id = peer_id
 	_is_open = true
+	# A successfully opened conversation counts exactly once (guarded by
+	# _is_open above); topic/day updates happen per submitted message.
+	var slot := _slot_for_peer(peer_id)
+	_memory_at_open = (_record_for_slot(slot) as Dictionary).duplicate(true)
+	var record := _record_for_slot(slot)
+	record["conversation_count"] = int(record.get("conversation_count", 0)) + 1
+	var today := _today()
+	if int(record.get("first_met_day", 0)) == 0 and today > 0:
+		record["first_met_day"] = today
 	_set_local_input_enabled(false)
 	conversation_opened.emit(peer_id)
 	if _panel != null:
@@ -83,6 +97,7 @@ func submit_message(text: String) -> void:
 	if trimmed.is_empty():
 		return
 	_append_message("player", trimmed)
+	_update_memory_topics(trimmed)
 	if _game_mode() == 2:
 		_append_message("oliver", CLIENT_ONLY_LINE)
 	elif _model_ready and _chat != null and not _generating:
@@ -204,6 +219,23 @@ func _build_model_prompt(player_text: String) -> String:
 			crop_parts.append("%s (from %s seeds, %d watered days to ripen)" % [str(c["yield_name"]), str(c["seed_name"]), int(c["growth_days"])])
 		if not crop_parts.is_empty():
 			lines.append("Crops on this farm: " + "; ".join(crop_parts))
+	if ctx.has("relationship"):
+		var rel: Dictionary = ctx["relationship"]
+		var rel_bits: Array[String] = []
+		rel_bits.append("You and this player: %s" % str(rel.get("familiarity", "first meeting")))
+		if int(rel.get("conversations_before", 0)) > 0:
+			rel_bits.append("conversations before today: %d" % int(rel["conversations_before"]))
+			if int(rel.get("first_met_day", 0)) > 0:
+				rel_bits.append("first met on day %d" % int(rel["first_met_day"]))
+			if int(rel.get("last_conversation_day", 0)) > 0:
+				rel_bits.append("last spoke on day %d" % int(rel["last_conversation_day"]))
+		var recent: Array = rel.get("recent_topics", [])
+		if not recent.is_empty():
+			var topic_names: Array[String] = []
+			for t in recent:
+				topic_names.append(str(t))
+			rel_bits.append("recent topics: " + ", ".join(topic_names))
+		lines.append("Relationship memory: " + "; ".join(rel_bits) + ". Refer to this naturally and sparingly; never invent specific past words or events beyond these facts.")
 	if ctx.has("inventory_summary"):
 		lines.append("Player inventory: %s" % str(ctx["inventory_summary"]))
 	lines.append("[/Game context]")
@@ -253,6 +285,154 @@ func is_conversation_open() -> bool:
 func get_history() -> Array:
 	return _history.duplicate()
 
+func get_memory_snapshot_for_slot(slot: String) -> Dictionary:
+	return (_record_for_slot(slot) as Dictionary).duplicate(true)
+
+func load_memory_snapshot_for_slot(slot: String, data) -> bool:
+	if not (data is Dictionary):
+		return false
+	if (data as Dictionary).is_empty():
+		_memories[slot] = _default_memory()
+		return true
+	if not validate_memory_snapshot(data):
+		return false
+	_memories[slot] = _normalize_memory(data)
+	return true
+
+func validate_memory_snapshot(data) -> bool:
+	if not (data is Dictionary):
+		return false
+	if (data as Dictionary).is_empty():
+		return true
+	if int(data.get("schema_version", -1)) != MEMORY_SCHEMA_VERSION:
+		return false
+	var count := _memory_int(data.get("conversation_count", -1))
+	if count < 0 or count > 100000:
+		return false
+	var first_day := _memory_int(data.get("first_met_day", -1))
+	if first_day < 0 or first_day > 100000:
+		return false
+	var last_day := _memory_int(data.get("last_conversation_day", -1))
+	if last_day < 0 or last_day > 100000:
+		return false
+	var last_topics = data.get("last_topics", [])
+	if not (last_topics is Array) or last_topics.size() > MAX_RECENT_TOPICS:
+		return false
+	for t in last_topics:
+		if not TOPICS_ALLOWLIST.has(str(t)):
+			return false
+	var known = data.get("known_topics", [])
+	if not (known is Array) or known.size() > TOPICS_ALLOWLIST.size():
+		return false
+	for t2 in known:
+		if not TOPICS_ALLOWLIST.has(str(t2)):
+			return false
+	return true
+
+func _normalize_memory(data: Dictionary) -> Dictionary:
+	var normalized := _default_memory()
+	normalized["conversation_count"] = _memory_int(data.get("conversation_count", 0))
+	normalized["first_met_day"] = _memory_int(data.get("first_met_day", 0))
+	normalized["last_conversation_day"] = _memory_int(data.get("last_conversation_day", 0))
+	normalized["last_topics"] = _normalized_topics(data.get("last_topics", []), MAX_RECENT_TOPICS)
+	normalized["known_topics"] = _normalized_topics(data.get("known_topics", []), TOPICS_ALLOWLIST.size())
+	return normalized
+
+func _normalized_topics(values, cap: int) -> Array:
+	var result: Array = []
+	if not (values is Array):
+		return result
+	for v in values:
+		var t := str(v)
+		if TOPICS_ALLOWLIST.has(t) and not result.has(t):
+			result.append(t)
+		if result.size() >= cap:
+			break
+	return result
+
+func _default_memory() -> Dictionary:
+	return {
+		"schema_version": MEMORY_SCHEMA_VERSION,
+		"conversation_count": 0,
+		"first_met_day": 0,
+		"last_conversation_day": 0,
+		"last_topics": [],
+		"known_topics": [],
+	}
+
+func _record_for_slot(slot: String) -> Dictionary:
+	if not _memories.has(slot):
+		_memories[slot] = _default_memory()
+	return _memories[slot]
+
+func _slot_for_peer(peer_id: int) -> String:
+	return "host" if peer_id == 1 else "client"
+
+func _memory_int(value) -> int:
+	if value is int:
+		return value
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	return -1
+
+func _today() -> int:
+	var farm := get_parent()
+	var day_cycle := farm.get_node_or_null("DayCycleManager") if farm != null else null
+	if day_cycle == null:
+		return 0
+	return int(day_cycle.call("get_day"))
+
+func _update_memory_topics(text: String) -> void:
+	var record := _record_for_slot(_slot_for_peer(_active_peer_id))
+	var today := _today()
+	if today > 0:
+		record["last_conversation_day"] = today
+	var matched := _classify_topics(text.to_lower())
+	if matched.is_empty():
+		return
+	var known: Array = (record.get("known_topics", []) as Array).duplicate()
+	for topic in matched:
+		if not known.has(topic):
+			known.append(topic)
+	record["known_topics"] = known
+	var new_last: Array = []
+	for topic in matched:
+		new_last.append(topic)
+	for topic in (record.get("last_topics", []) as Array):
+		if not new_last.has(topic):
+			new_last.append(topic)
+	record["last_topics"] = new_last.slice(0, MAX_RECENT_TOPICS)
+
+func _classify_topics(lower: String) -> Array:
+	var matched: Array = []
+	var checks: Array = [
+		["planting", ["plant", "seed", "sow"]],
+		["watering", ["water", "thirsty"]],
+		["harvesting", ["harvest", "ripe", "mature"]],
+		["crops", ["crop", "carrot", "turnip", "tomato", "grow", "growing"]],
+		["inventory", ["inventory", "carry", "carrying", "holding", "pocket"]],
+		["shop", ["shop", "buy", "sell", "money", "coin", "price", "cost"]],
+		["objectives", ["objective", "goal", "quest", "progress"]],
+		["farming", ["farm", "field", "soil", "till", "hoe"]],
+		["daily_routine", ["today", "morning", "routine"]],
+		["general_conversation", ["hello", "hey", "bye", "thank", "yourself", "who are you"]],
+	]
+	for entry in checks:
+		for keyword in entry[1]:
+			if lower.contains(keyword):
+				matched.append(entry[0])
+				break
+	return matched
+
+func _familiarity_text(count_before: int) -> String:
+	if count_before <= 0:
+		return "first meeting"
+	if count_before == 1:
+		return "returning after one earlier conversation"
+	if count_before <= 3:
+		return "getting familiar"
+	return "old friend"
+
 func _is_other_modal_open() -> bool:
 	var farm := get_parent()
 	var main_node := farm.get_parent() if farm != null else null
@@ -288,6 +468,12 @@ func _greeting_text() -> String:
 	var day_text := ""
 	if ctx.has("day"):
 		day_text = " Day %d, eh?" % int(ctx["day"])
+	var rel: Dictionary = ctx.get("relationship", {})
+	var before := int(rel.get("conversations_before", 0))
+	if before >= 2:
+		return "Well hello there, friend! Back again — always good to see you.%s" % day_text
+	if before == 1:
+		return "Well hello again, friend! Good to see you back.%s" % day_text
 	return "Well hello there, friend! Name's Oliver — been farming this valley a good spell.%s Fine weather for growing, eh?" % day_text
 
 func _respond(text: String) -> String:
@@ -319,6 +505,8 @@ func _respond(text: String) -> String:
 		return "You've got %d coins in the shared purse. Press B to visit the shop when you need seeds." % int(ctx.get("money", 0))
 	if lower.contains("inventory") or lower.contains("carry") or lower.contains("holding"):
 		return "Here's what you're carrying: %s." % str(ctx.get("inventory_summary", "nothing much"))
+	if lower.contains("yourself") or lower.contains("who are you") or lower.contains("your name"):
+		return "Oliver's the name — retired farmer, forty years in this valley. Happy to talk crops and farm work any day."
 	if lower.contains("day") or lower.contains("time") or lower.contains("today"):
 		return "It's day %d, around %s. You've harvested %d crops today and made %dg from sales." % [int(ctx.get("day", 1)), str(ctx.get("time", "morning")), int(ctx.get("daily_harvests", 0)), int(ctx.get("daily_sales", 0))]
 	if lower.contains("farm") or lower.contains("field") or lower.contains("crop"):
@@ -496,6 +684,15 @@ func _build_context(peer_id: int) -> Dictionary:
 			})
 		if not crops.is_empty():
 			ctx["crops"] = crops
+	var rel_source: Dictionary = _memory_at_open if _is_open and not _memory_at_open.is_empty() else _record_for_slot(_slot_for_peer(peer_id))
+	var count_before := int(rel_source.get("conversation_count", 0))
+	ctx["relationship"] = {
+		"conversations_before": count_before,
+		"first_met_day": int(rel_source.get("first_met_day", 0)),
+		"last_conversation_day": int(rel_source.get("last_conversation_day", 0)),
+		"recent_topics": (rel_source.get("last_topics", []) as Array).duplicate(),
+		"familiarity": _familiarity_text(count_before),
+	}
 	return ctx
 
 func _resolve_player_by_peer(peer_id: int) -> Node:

@@ -90,8 +90,38 @@ Godot 4.8, headless editor/game runs:
   same grounded facts (prices, growth days, potato refusal, inventory,
   day) so fallback answers stay consistent with the model path.
 - History is bounded by NobodyWho's context shifting at `n_ctx` 2048
-  (system prompt and recent turns retained). No embeddings/RAG and no
-  persistent relationship memory yet (planned for Slice 6.6).
+  (system prompt and recent turns retained). No embeddings/RAG.
+
+## Relationship memory (Slice 6.6)
+
+Oliver keeps a small structured record per player role (`host`/`client`
+slots in `oliver_service.gd`), never raw transcripts:
+
+- `conversation_count` — incremented once per successfully opened
+  conversation (reopens count again; duplicate signals can't double-count).
+- `first_met_day` / `last_conversation_day` — game days, set on first
+  conversation and on each submitted message.
+- `last_topics` (max 4, most-recent first, de-duplicated) and
+  `known_topics` — deterministic keyword classification of *player*
+  messages against a fixed allowlist (`farming`, `planting`, `watering`,
+  `harvesting`, `crops`, `inventory`, `shop`, `objectives`,
+  `daily_routine`, `general_conversation`). The LLM never writes memory.
+- Familiarity (`first meeting` → `old friend`) is derived from the count
+  in GDScript and injected as a labeled Relationship memory line in the
+  per-turn context; the prompt forbids inventing specific past words or
+  events beyond these stored facts.
+
+Persistence: SP saves gain an optional `oliver_memory` section (schema 1);
+legacy v1 saves without it load with a clean default record. MP v2 saves
+carry a `memory` object inside each per-role player entry; loading applies
+the host entry immediately and stashes the client entry as a pending
+restore, applied when that player spawns (and again at initial-sync bundle
+build, whose `memory` field delivers it to the joining client). All memory
+payloads are validated (schema, numeric bounds, allowlisted topics,
+bounded list sizes) before mutation, and roll back with the rest of the
+save. Until Slice 6.7 routes client dialogue through the host, client-side
+memory updates are local/ephemeral by design; the host's saved client
+record is authoritative once 6.7 lands.
 
 ## Removing the integration
 

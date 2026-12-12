@@ -30,9 +30,13 @@ var _farming_manager: FarmingManager
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 
+func _enter_tree() -> void:
+	# Assign the replication config before the child synchronizer starts
+	# replicating on spawn (avoids ERR_UNCONFIGURED on remote instances).
+	_setup_replication()
+
 func _ready() -> void:
 	_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
-	_setup_replication()
 	if is_multiplayer_authority():
 		add_to_group(&"local_player")
 

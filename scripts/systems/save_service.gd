@@ -62,7 +62,7 @@ func _capture_single_snapshot() -> Dictionary:
 	if not _resolve_all():
 		push_error("SaveService could not resolve all gameplay nodes for capture.")
 		return {}
-	return {
+	var result := {
 		"version": SAVE_VERSION,
 		"farm_grid": _grid.get_snapshot(),
 		"player_inventory": _inventory.get_snapshot(),
@@ -72,6 +72,10 @@ func _capture_single_snapshot() -> Dictionary:
 		"day_summary": _day_summary_manager.get_snapshot(),
 		"player": _player.get_snapshot(),
 	}
+	var oliver_service := _resolve_oliver_service()
+	if oliver_service != null:
+		result["oliver_memory"] = oliver_service.call("get_memory_snapshot_for_slot", "host")
+	return result
 
 func _capture_multiplayer_snapshot() -> Dictionary:
 	if not _resolve_all():
@@ -92,6 +96,12 @@ func _capture_multiplayer_snapshot() -> Dictionary:
 		if not ready_peers.has(client_player.get_multiplayer_authority()):
 			push_warning("SaveService multiplayer capture refused while client is synchronizing.")
 			return {}
+	var oliver_service := _resolve_oliver_service()
+	var host_entry := {"role": "host", "inventory": _inventory.get_snapshot(), "player": _player.get_snapshot()}
+	var client_entry := {"role": "client", "inventory": client_inventory.get_snapshot(), "player": client_player.call("get_snapshot")}
+	if oliver_service != null:
+		host_entry["memory"] = oliver_service.call("get_memory_snapshot_for_slot", "host")
+		client_entry["memory"] = oliver_service.call("get_memory_snapshot_for_slot", "client")
 	return {
 		"version": SAVE_VERSION_MP,
 		"mode": MODE_MULTIPLAYER,
@@ -100,11 +110,13 @@ func _capture_multiplayer_snapshot() -> Dictionary:
 		"day_cycle": _day_cycle.get_snapshot(),
 		"objective": _objective_manager.get_snapshot(),
 		"day_summary": _day_summary_manager.get_snapshot(),
-		"players": [
-			{"role": "host", "inventory": _inventory.get_snapshot(), "player": _player.get_snapshot()},
-			{"role": "client", "inventory": client_inventory.get_snapshot(), "player": client_player.call("get_snapshot")},
-		],
+		"players": [host_entry, client_entry],
 	}
+
+func _resolve_oliver_service() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_node_or_null("../Farm/OliverService")
 
 func _resolve_client_player() -> Node:
 	if _grid == null or not is_inside_tree():
@@ -132,6 +144,10 @@ func validate_snapshot(envelope) -> bool:
 		return false
 	if _integral_value(envelope.get("version", -1)) != SAVE_VERSION:
 		return false
+	if envelope.has("oliver_memory"):
+		var oliver_service := _resolve_oliver_service()
+		if oliver_service == null or not bool(oliver_service.call("validate_memory_snapshot", envelope.get("oliver_memory"))):
+			return false
 	if not _resolve_all():
 		return false
 
@@ -232,6 +248,10 @@ func _validate_multiplayer_snapshot(envelope) -> bool:
 			return false
 		if not (entry.get("player") is Dictionary) or not _player.validate_snapshot(entry.get("player")):
 			return false
+		if entry.has("memory"):
+			var oliver_service := _resolve_oliver_service()
+			if oliver_service == null or not bool(oliver_service.call("validate_memory_snapshot", entry.get("memory"))):
+				return false
 	return true
 
 func _apply_multiplayer_snapshot(envelope: Dictionary) -> bool:
@@ -252,9 +272,13 @@ func _apply_multiplayer_snapshot(envelope: Dictionary) -> bool:
 		return false
 	if not _player.load_snapshot(host_entry.get("player", {})):
 		return false
+	var oliver_apply := _resolve_oliver_service()
+	if oliver_apply != null:
+		oliver_apply.call("load_memory_snapshot_for_slot", "host", host_entry.get("memory", {}))
 	_pending_client_restore = {
 		"inventory": client_entry.get("inventory", {}),
 		"player": client_entry.get("player", {}),
+		"memory": client_entry.get("memory", {}),
 	}
 	_try_apply_pending_client_restore()
 	return true
@@ -295,6 +319,9 @@ func _try_apply_pending_client_restore() -> void:
 	if inventory.validate_snapshot(inv_snap) and bool(client_player.call("validate_snapshot", player_snap)):
 		inventory.load_snapshot(inv_snap)
 		client_player.call("load_snapshot", player_snap)
+		var oliver_service := _resolve_oliver_service()
+		if oliver_service != null and _pending_client_restore.has("memory"):
+			oliver_service.call("load_memory_snapshot_for_slot", "client", _pending_client_restore.get("memory", {}))
 		_pending_client_restore = {}
 	else:
 		push_error("SaveService pending client restore failed validation; keeping pending state.")
@@ -433,6 +460,10 @@ func _apply_snapshot(envelope: Dictionary) -> bool:
 		return false
 	if not _player.load_snapshot(envelope.get("player")):
 		return false
+	var oliver_service := _resolve_oliver_service()
+	if oliver_service != null:
+		# Legacy saves without the section reset to a clean default record.
+		oliver_service.call("load_memory_snapshot_for_slot", "host", envelope.get("oliver_memory", {}))
 	return true
 
 func _resolve_all() -> bool:
