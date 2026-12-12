@@ -14,8 +14,17 @@
 [ext_resource type="Resource" path="res://resources/items/crops/turnip.tres" id="12_fy04x"]
 [ext_resource type="Resource" path="res://resources/items/crops/tomato.tres" id="13_ea2w3"]
 [ext_resource type="Script" path="res://scripts/items/item_database.gd" id="14_0ramv"]
+[ext_resource type="Resource" path="res://resources/crops/wheat.tres" id="15_wheat"]
+[ext_resource type="Resource" path="res://resources/crops/pumpkin.tres" id="16_pumpk"]
+[ext_resource type="Resource" path="res://resources/crops/cabbage.tres" id="17_cabb"]
+[ext_resource type="Resource" path="res://resources/items/seeds/wheat_seed.tres" id="18_wseed"]
+[ext_resource type="Resource" path="res://resources/items/crops/wheat.tres" id="19_wheat"]
+[ext_resource type="Resource" path="res://resources/items/seeds/pumpkin_seed.tres" id="20_pseed"]
+[ext_resource type="Resource" path="res://resources/items/crops/pumpkin.tres" id="21_pumpk"]
+[ext_resource type="Resource" path="res://resources/items/seeds/cabbage_seed.tres" id="22_cseed"]
+[ext_resource type="Resource" path="res://resources/items/crops/cabbage.tres" id="23_cabb"]
 
 [resource]
 script = ExtResource("14_0ramv")
-items = Array[ExtResource("5_hfsjq")]([ExtResource("6_hwuas"), ExtResource("7_ang3n"), ExtResource("8_ivxv1"), ExtResource("9_max6y"), ExtResource("10_eehii"), ExtResource("11_6sdig"), ExtResource("12_fy04x"), ExtResource("13_ea2w3")])
-crops = Array[ExtResource("1_y0px8")]([ExtResource("2_1iuyi"), ExtResource("3_6afha"), ExtResource("4_6rp14")])
+items = Array[ExtResource("5_hfsjq")]([ExtResource("6_hwuas"), ExtResource("7_ang3n"), ExtResource("8_ivxv1"), ExtResource("9_max6y"), ExtResource("10_eehii"), ExtResource("11_6sdig"), ExtResource("12_fy04x"), ExtResource("13_ea2w3"), ExtResource("18_wseed"), ExtResource("19_wheat"), ExtResource("20_pseed"), ExtResource("21_pumpk"), ExtResource("22_cseed"), ExtResource("23_cabb")])
+crops = Array[ExtResource("1_y0px8")]([ExtResource("2_1iuyi"), ExtResource("3_6afha"), ExtResource("4_6rp14"), ExtResource("15_wheat"), ExtResource("16_pumpk"), ExtResource("17_cabb")])

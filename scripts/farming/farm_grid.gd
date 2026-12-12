@@ -218,6 +218,28 @@ func clear_crop(cell: Vector2i) -> int:
 	cell_changed.emit(cell)
 	return Result.OK
 
+## Resets a harvested regrowing crop to an earlier stage on the same
+## tilled cell (watered flag cleared: regrowth needs fresh watering).
+## Validates before mutating so callers can roll back inventory safely.
+func regrow_crop(cell: Vector2i, crop_id: StringName, stage: int) -> int:
+	if not is_in_bounds(cell):
+		return Result.OUT_OF_BOUNDS
+	var definition := _get_crop_definition(crop_id)
+	if definition == null:
+		return Result.INVALID_CROP
+	if stage < 0 or stage > definition.get_mature_stage():
+		return Result.INVALID_CROP
+	var data := _cells[cell] as Dictionary
+	if StringName(data.get(KEY_CROP_ID, &"")) != crop_id:
+		return Result.NO_CROP
+	if not bool(data.get(KEY_TILLED, false)):
+		return Result.NOT_TILLED
+	data[KEY_GROWTH_STAGE] = stage
+	data[KEY_WATERED_TODAY] = false
+	_cells[cell] = data
+	cell_changed.emit(cell)
+	return Result.OK
+
 func advance_growth_one_day() -> void:
 	_ensure_initialized()
 	var changed_cells: Array[Vector2i] = []

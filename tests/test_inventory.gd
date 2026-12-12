@@ -242,6 +242,25 @@ func _init() -> void:
 	_check(full.get_count(&"carrot") == 240, "full inventory contents intact after rejected add")
 	full.free()
 
+	# --- Phase 9.2 crop expansion registration (additive only) ---
+	for new_crop in [&"wheat", &"pumpkin", &"cabbage"]:
+		_check(database.get_crop(new_crop) != null, "crop registered: %s" % str(new_crop))
+	for new_item in [&"wheat_seed", &"wheat", &"pumpkin_seed", &"pumpkin", &"cabbage_seed", &"cabbage"]:
+		_check(database.get_item(new_item) != null, "item registered: %s" % str(new_item))
+	for old_id in [&"carrot", &"turnip", &"tomato", &"carrot_seed", &"turnip_seed", &"tomato_seed", &"hoe", &"watering_can"]:
+		_check(database.get_item(old_id) != null, "pre-9.2 item still registered: %s" % str(old_id))
+	var wheat_def := database.get_crop(&"wheat")
+	_check(wheat_def != null and wheat_def.get_stage_count() == 4, "wheat has 4 stages")
+	var pumpkin_def := database.get_crop(&"pumpkin")
+	_check(pumpkin_def != null and pumpkin_def.get_stage_count() == 4, "pumpkin has 4 stages")
+	var cabbage_def := database.get_crop(&"cabbage")
+	_check(cabbage_def != null and cabbage_def.get_stage_count() == 3, "cabbage has 3 stages")
+	var tomato_def := database.get_crop(&"tomato")
+	_check(tomato_def != null and tomato_def.regrows and tomato_def.regrow_days == 2, "tomato regrows with regrow_days=2")
+	var turnip_def := database.get_crop(&"turnip")
+	_check(turnip_def != null and not turnip_def.regrows, "turnip does not regrow")
+	_check(database.validate(), "database still validates with 9.2 content")
+
 	print("TEST-INVENTORY %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	inv.free()
 	inv2.free()

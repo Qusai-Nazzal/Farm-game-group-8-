@@ -209,7 +209,13 @@ func harvest_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null
 		resolved_inventory.load_snapshot(snapshot)
 		return _fail(ACTION_HARVEST, cell, Result.INVENTORY_FULL)
 
-	grid_result = _grid.clear_crop(cell)
+	if definition.regrows:
+		# Regrowth stage = mature_stage - regrow_days (clamped >= 0), so
+		# exactly regrow_days watered advances return to maturity.
+		var regrow_stage := maxi(0, definition.get_mature_stage() - maxi(1, definition.regrow_days))
+		grid_result = _grid.regrow_crop(cell, crop_id, regrow_stage)
+	else:
+		grid_result = _grid.clear_crop(cell)
 	if grid_result != FarmGrid.Result.OK:
 		resolved_inventory.load_snapshot(snapshot)
 		return _fail(ACTION_HARVEST, cell, int(grid_result))
