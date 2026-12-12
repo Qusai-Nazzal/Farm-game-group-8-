@@ -683,6 +683,130 @@ func _make_env() -> void:
 		_px(tree, ap.x, ap.y - 1, C("#FF8A75"))
 	_save(tree, "assets/sprites/environment/tree.png")
 
+func _make_menu_art() -> void:
+	# --- backdrop 640x360 (painted scene, rendered at native game res) ---
+	var bk := _img(640, 360)
+	# sky gradient bands (warm horizon)
+	var sky_top := C("#6FB8DC")
+	var sky_mid := C("#AEE3F5")
+	var sky_low := C("#FFE3A3")
+	for y in 190:
+		var c: Color
+		if y < 95:
+			c = sky_top.lerp(sky_mid, float(y) / 95.0)
+		else:
+			c = sky_mid.lerp(sky_low, float(y - 95) / 95.0)
+		_rect(bk, 0, y, 640, 1, c)
+	# stepped colour quantization keeps the banding intentional (pixel look)
+	for band_y in range(0, 190, 6):
+		var bc := bk.get_pixel(0, band_y)
+		_rect(bk, 0, band_y, 640, 6, bc)
+	# sun with stepped glow rings (top-right)
+	for ring in [[46, C("#FFF3C4")], [38, C("#FFE9A8")], [30, C("#FFD76A")], [21, C("#FFF3B0")]]:
+		_blob(bk, 478, 64, ring[0], ring[1])
+	# distant hills (two sine ridges)
+	for x in 640:
+		var far_y := int(168.0 + sin(float(x) * 0.018) * 10.0 + sin(float(x) * 0.006 + 2.0) * 7.0)
+		for y in range(far_y, 360):
+			_px(bk, x, y, C("#7FB069"))
+		var near_y := int(192.0 + sin(float(x) * 0.011 + 1.0) * 8.0)
+		for y in range(near_y, 360):
+			_px(bk, x, y, C("#5CA93E"))
+	# tree line along the near ridge
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var tx := 18
+	while tx < 640:
+		var tr := rng.randi_range(13, 20)
+		var ty := int(188.0 + sin(float(tx) * 0.011 + 1.0) * 8.0) - tr + 6
+		_blob(bk, tx, ty + 1, tr, C("#2E5C22"))
+		_blob(bk, tx, ty, tr - 1, C("#3E7C2E"))
+		_speckle(bk, Rect2i(tx - tr, ty - tr, tr * 2, tr), [C("#6FBF4A")], 6, tx)
+		tx += rng.randi_range(34, 52)
+	# meadow foreground
+	_rect(bk, 0, 216, 640, 144, C("#6FBF4A"))
+	for y in range(216, 360):
+		var shade := 0.9 + float(y - 216) / 1440.0
+		for x in range(0, 640, 4):
+			var c2 := C("#6FBF4A")
+			c2 = Color(c2.r * shade, c2.g * shade, c2.b * shade)
+			_rect(bk, x, y, 4, 1, c2)
+	_speckle(bk, Rect2i(0, 220, 640, 140), [C("#5CA93E"), C("#8FD45F")], 900, 900)
+	# flowers clusters in meadow
+	for i in 40:
+		var fx := rng.randi_range(4, 636)
+		var fy := rng.randi_range(230, 352)
+		var fc: Color = [C("#FFFFFF"), C("#FFC93C"), C("#FF9EBB")][rng.randi_range(0, 2)]
+		_px(bk, fx, fy, fc)
+		_px(bk, fx, fy - 1, fc)
+		_px(bk, fx, fy + 1, C("#4E9434"))
+	# dirt path from house door widening to bottom centre
+	for y in range(282, 360):
+		var t := float(y - 282) / 78.0
+		var half := int(10.0 + t * 40.0)
+		var cx := int(466.0 + t * (470.0 - 466.0))
+		_rect(bk, cx - half, y, half * 2, 1, C("#D9B77C"))
+	_speckle(bk, Rect2i(400, 284, 150, 76), [C("#C7A15E"), C("#EAD39B")], 260, 901)
+	# farmhouse (right of centre): plank walls, shingled roof, door, lit windows
+	var ink := C("#2E1B0E")
+	_rect(bk, 408, 252, 116, 34, ink)
+	_rect(bk, 410, 254, 112, 30, C("#B0814E"))
+	for ly in range(258, 284, 6):
+		_rect(bk, 410, ly, 112, 1, C("#8A5A33"))
+	_rect(bk, 454, 258, 20, 28, ink)
+	_rect(bk, 456, 260, 16, 26, C("#7A5230"))
+	_px(bk, 468, 272, C("#FFC93C"))
+	for wx in [418, 488]:
+		_rect(bk, wx, 262, 16, 14, ink)
+		_rect(bk, wx + 1, 263, 14, 12, C("#FFD76A"))
+		_rect(bk, wx + 7, 263, 2, 12, ink)
+		_rect(bk, wx + 1, 268, 14, 2, ink)
+	for ry in range(10):
+		var half_w := 66 - ry * 4
+		_rect(bk, 466 - half_w, 216 + ry * 4, half_w * 2, 4, C("#B5543C") if ry % 2 == 0 else C("#A84B35"))
+		_rect(bk, 466 - half_w, 216 + ry * 4, half_w * 2, 1, C("#D97B5F"))
+	_rect(bk, 398, 254, 136, 3, ink)
+	_rect(bk, 496, 204, 10, 16, C("#9AA3A8"))
+	_rect(bk, 496, 204, 10, 2, C("#C9D2D8"))
+	# fence rows left + right of path
+	for base_x in [36, 548]:
+		for fx2 in range(base_x, base_x + 58, 14):
+			_rect(bk, fx2, 292, 3, 22, C("#8A5A33"))
+			_px(bk, fx2, 292, ink)
+		_rect(bk, base_x, 298, 58, 3, C("#B0814E"))
+		_rect(bk, base_x, 298, 58, 1, C("#C99B66"))
+		_rect(bk, base_x, 307, 58, 3, C("#B0814E"))
+		_rect(bk, base_x, 307, 58, 1, C("#C99B66"))
+	# big foreground tree (left frame)
+	_rect(bk, 54, 216, 13, 144, C("#6E4520"))
+	_rect(bk, 54, 216, 4, 144, C("#8A5A33"))
+	_rect(bk, 48, 348, 26, 12, C("#54341A"))
+	for blob in [[66, 150, 54], [118, 182, 40], [22, 196, 36]]:
+		_blob(bk, blob[0] + 2, blob[1] + 2, blob[2], C("#2E5C22"))
+	for blob2 in [[66, 148, 50], [118, 180, 37], [22, 194, 33]]:
+		_blob(bk, blob2[0], blob2[1], blob2[2], C("#3E7C2E"))
+	_speckle(bk, Rect2i(6, 104, 150, 110), [C("#6FBF4A"), C("#8FD45F")], 240, 902)
+	for ap in [Vector2i(40, 160), Vector2i(96, 140), Vector2i(120, 196), Vector2i(58, 210), Vector2i(140, 168)]:
+		_px(bk, ap.x, ap.y, C("#D94F3D"))
+		_px(bk, ap.x, ap.y - 1, C("#FF8A75"))
+	# foreground bushes framing bottom corners
+	for bc in [[16, 344, 16], [624, 342, 18], [596, 352, 12]]:
+		_blob(bk, bc[0], bc[1] + 2, bc[2], C("#2E5C22"))
+		_blob(bk, bc[0], bc[1], bc[2] - 1, C("#3E7C2E"))
+	_speckle(bk, Rect2i(0, 330, 60, 26), [C("#6FBF4A")], 20, 903)
+	_speckle(bk, Rect2i(580, 328, 60, 26), [C("#6FBF4A")], 20, 904)
+	_save(bk, "assets/ui/menu_backdrop.png")
+	# drifting cloud sprite (transparent bg)
+	var cloud := _img(96, 28)
+	_blob(cloud, 26, 17, 12, C("#EAD9AC"))
+	_blob(cloud, 48, 13, 15, C("#EAD9AC"))
+	_blob(cloud, 70, 17, 11, C("#EAD9AC"))
+	_blob(cloud, 26, 15, 11, C("#FFFDF5"))
+	_blob(cloud, 48, 11, 14, C("#FFFDF5"))
+	_blob(cloud, 70, 15, 10, C("#FFFDF5"))
+	_rect(cloud, 14, 20, 68, 3, C("#FFF3DC"))
+	_save(cloud, "assets/ui/cloud.png")
+
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
 	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
@@ -695,5 +819,6 @@ func _init() -> void:
 	_make_icons()
 	_make_characters()
 	_make_env()
+	_make_menu_art()
 	print("ART-GENERATION-DONE")
 	quit()

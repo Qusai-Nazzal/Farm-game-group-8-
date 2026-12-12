@@ -22,17 +22,39 @@ var _join_in_progress: bool = false
 @onready var _join_button: Button = %JoinButton
 @onready var _mp_back_button: Button = %MpBackButton
 @onready var _address_edit: LineEdit = %AddressEdit
+@onready var _panel: PanelContainer = $Panel
+@onready var _title_label: Label = $Title
+@onready var _subtitle_label: Label = $Subtitle
+
+var _clouds: Array = []
+var _cloud_speeds: Array[float] = [7.0, 5.0, 9.0]
+var _view_tween: Tween
 
 func _ready() -> void:
 	_connect_buttons()
 	_connect_session_signals()
+	for cloud_name in ["Cloud1", "Cloud2", "Cloud3"]:
+		var cloud := get_node_or_null(cloud_name) as TextureRect
+		if cloud != null:
+			_clouds.append(cloud)
 	_show_root_view()
 	_refresh_continue_button()
+	_grab_root_focus()
+	_animate_appearance()
 	if not GameManager.menu_feedback_message.is_empty():
 		_set_feedback(GameManager.menu_feedback_message)
 		GameManager.menu_feedback_message = ""
 	else:
 		_set_feedback("")
+
+func _process(delta: float) -> void:
+	for i in _clouds.size():
+		var cloud: TextureRect = _clouds[i]
+		if cloud == null:
+			continue
+		cloud.position.x += _cloud_speeds[i % _cloud_speeds.size()] * delta
+		if cloud.position.x > 660.0:
+			cloud.position.x = -110.0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause_game")):
@@ -170,7 +192,9 @@ func _on_quit_pressed() -> void:
 	if _transitioning:
 		return
 	_transitioning = true
-	get_tree().quit()
+	var tw := create_tween()
+	tw.tween_property(_panel, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(func() -> void: get_tree().quit())
 
 func _on_confirm_new_game_pressed() -> void:
 	if _transitioning or not _confirming_new_game:
@@ -188,11 +212,18 @@ func _start_game(load_save: bool) -> void:
 	_transitioning = true
 	_set_all_buttons_enabled(false)
 	GameManager.pending_load = load_save
+	var tw := create_tween()
+	tw.tween_property(_panel, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(_change_to_game_scene)
+
+func _change_to_game_scene() -> void:
 	var result := get_tree().change_scene_to_file(GAME_SCENE_PATH)
 	if result != OK:
 		_transitioning = false
 		GameManager.pending_load = false
 		_set_all_buttons_enabled(true)
+		if _panel != null:
+			_panel.modulate.a = 1.0
 		_set_feedback("Could not start game")
 		push_error("Failed to change scene to %s: %s" % [GAME_SCENE_PATH, result])
 
@@ -211,6 +242,9 @@ func _show_root_view() -> void:
 		_settings_panel.visible = false
 	if _multiplayer_view != null:
 		_multiplayer_view.visible = false
+	_set_panel_top(-96.0)
+	_animate_view_in(_root_view, null)
+	call_deferred("_grab_root_focus")
 
 func _show_settings_view() -> void:
 	_confirming_new_game = false
@@ -223,6 +257,8 @@ func _show_settings_view() -> void:
 	if _settings_panel != null:
 		_settings_panel.visible = true
 		_settings_panel.refresh()
+	_set_panel_top(-108.0)
+	_animate_view_in(_settings_panel, _first_button(_settings_panel))
 
 func _show_multiplayer_view() -> void:
 	_confirming_new_game = false
@@ -234,12 +270,70 @@ func _show_multiplayer_view() -> void:
 		_settings_panel.visible = false
 	if _multiplayer_view != null:
 		_multiplayer_view.visible = true
+	_set_panel_top(-96.0)
+	_animate_view_in(_multiplayer_view, _host_button)
 
 func _show_confirm_view() -> void:
 	if _root_view != null:
 		_root_view.visible = false
 	if _confirm_view != null:
 		_confirm_view.visible = true
+	_set_panel_top(-96.0)
+	_animate_view_in(_confirm_view, _cancel_new_game_button)
+
+func _animate_view_in(view: Control, focus_target: Control) -> void:
+	if _view_tween != null and _view_tween.is_valid():
+		_view_tween.kill()
+	if view != null:
+		view.modulate.a = 0.0
+		_view_tween = create_tween()
+		_view_tween.tween_property(view, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if focus_target != null:
+		focus_target.call_deferred("grab_focus")
+
+func _animate_appearance() -> void:
+	var tw := create_tween()
+	for ctrl in [_panel, _title_label, _subtitle_label]:
+		var c := ctrl as Control
+		if c != null:
+			c.modulate.a = 0.0
+			tw.parallel().tween_property(c, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+func _grab_root_focus() -> void:
+	if _continue_button != null and not _continue_button.disabled:
+		_continue_button.grab_focus()
+	elif _new_game_button != null:
+		_new_game_button.grab_focus()
+
+func _first_button(node: Node) -> Button:
+	var enabled := _find_button(node, true)
+	if enabled != null:
+		return enabled
+	return _find_button(node, false)
+
+func _find_button(node: Node, require_enabled: bool) -> Button:
+	if node == null:
+		return null
+	if node is Button:
+		var b := node as Button
+		if not require_enabled or not b.disabled:
+			return b
+		return null
+	for child in node.get_children():
+		var found := _find_button(child, require_enabled)
+		if found != null:
+			return found
+	return null
+
+var _panel_tween: Tween
+
+func _set_panel_top(top: float) -> void:
+	if _panel == null:
+		return
+	if _panel_tween != null and _panel_tween.is_valid():
+		_panel_tween.kill()
+	_panel_tween = create_tween()
+	_panel_tween.tween_property(_panel, "offset_top", top, 0.16)
 
 func _refresh_continue_button() -> void:
 	if _continue_button != null:

@@ -25,7 +25,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Windowed"
 
 [node name="FullscreenButton" type="Button" parent="." unique_id=770030005]
@@ -33,7 +33,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Fullscreen"
 
 [node name="CurrentModeLabel" type="Label" parent="." unique_id=770030006]
@@ -56,5 +56,5 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Back"

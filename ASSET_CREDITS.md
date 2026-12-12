@@ -90,6 +90,8 @@ practice: *“Pixel art and fonts by Kenney (kenney.nl), CC0 1.0.”*
   - `assets/sprites/environment/proof_tiles.png` (128×32 atlas; order
     documented in the generator), `assets/sprites/environment/tree.png`
     (32×48)
+  - `assets/ui/menu_backdrop.png` (640×360 painted menu vista),
+    `assets/ui/cloud.png` (96×28 drifting cloud) — Slice 7.3
 - **Modifications:** n/a (authored for this project)
 - **Visual direction:** `docs/golden_hour_art_direction.md`
 - **Status:** UI textures live via `resources/themes/GameTheme.tres` v2;
