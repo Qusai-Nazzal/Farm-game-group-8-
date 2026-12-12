@@ -101,7 +101,9 @@ func request_craft(recipe_id: StringName) -> void:
 	if manager == null:
 		return
 	if result == FarmingManager.Result.OK:
-		manager.rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+		var snap := inventory.get_snapshot()
+		snap["energy"] = int(actor.get("energy")) if actor.get("energy") != null else Player.MAX_ENERGY
+		manager.rpc_id(sender, "_receive_inventory_snapshot", snap)
 		manager.rpc_id(sender, "_receive_action_completed", &"craft", FarmingManager.INVALID_CELL)
 	else:
 		manager.rpc_id(sender, "_receive_action_failed", &"craft", FarmingManager.INVALID_CELL, result)
@@ -196,7 +198,9 @@ func request_upgrade(base_item_id: StringName) -> void:
 	if manager == null:
 		return
 	if result == FarmingManager.Result.OK:
-		manager.rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+		var snap := inventory.get_snapshot()
+		snap["energy"] = int(actor.get("energy")) if actor.get("energy") != null else Player.MAX_ENERGY
+		manager.rpc_id(sender, "_receive_inventory_snapshot", snap)
 		manager.rpc_id(sender, "_receive_action_completed", &"upgrade", FarmingManager.INVALID_CELL)
 	else:
 		manager.rpc_id(sender, "_receive_action_failed", &"upgrade", FarmingManager.INVALID_CELL, result)

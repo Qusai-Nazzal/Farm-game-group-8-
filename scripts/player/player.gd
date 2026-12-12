@@ -6,6 +6,8 @@ signal facing_changed(new_facing: StringName)
 
 enum Facing { DOWN, UP, LEFT, RIGHT }
 
+const MAX_ENERGY := 100
+
 @export_group("Movement")
 @export var max_speed: float = 80.0
 @export var acceleration: float = 720.0
@@ -27,6 +29,9 @@ enum Facing { DOWN, UP, LEFT, RIGHT }
 @export var farming_manager_path: NodePath = NodePath("../FarmingManager")
 
 var _facing: StringName = &"down"
+## Authoritative on the host; replicated to clients via the synchronizer
+## and persisted in player snapshots (absent in old saves -> full).
+var energy: int = MAX_ENERGY
 var _inventory: PlayerInventory
 var _farming_manager: FarmingManager
 
@@ -76,6 +81,10 @@ func _setup_replication() -> void:
 	config.add_property(NodePath(".:position"))
 	config.add_property(NodePath(".:velocity"))
 	config.add_property(NodePath(".:_facing"))
+	# NOTE: energy is deliberately NOT synchronized here — Player nodes
+	# replicate FROM their owning peer, but energy is host-authoritative.
+	# It rides the targeted inventory snapshots + initial-sync bundle
+	# instead (FarmingManager._receive_inventory_snapshot applies it).
 	synchronizer.replication_config = config
 
 func _physics_process(delta: float) -> void:
@@ -272,6 +281,7 @@ func get_snapshot() -> Dictionary:
 	return {
 		"position": [global_position.x, global_position.y],
 		"facing": str(_facing),
+		"energy": energy,
 	}
 
 func validate_snapshot(snapshot) -> bool:
@@ -291,7 +301,19 @@ func validate_snapshot(snapshot) -> bool:
 	if float(x) < 0.0 or float(x) > 640.0 or float(y) < 0.0 or float(y) > 368.0:
 		return false
 	var facing := str(snapshot.get("facing", ""))
-	return facing == "down" or facing == "up" or facing == "left" or facing == "right"
+	if not (facing == "down" or facing == "up" or facing == "left" or facing == "right"):
+		return false
+	# Optional in old saves (absent -> full); strict when present.
+	if snapshot.has("energy"):
+		var energy_value = snapshot.get("energy")
+		if not (energy_value is int or energy_value is float):
+			return false
+		if not is_finite(float(energy_value)):
+			return false
+		var energy_int := int(energy_value)
+		if float(energy_value) != float(energy_int) or energy_int < 0 or energy_int > MAX_ENERGY:
+			return false
+	return true
 
 func load_snapshot(snapshot) -> bool:
 	if not validate_snapshot(snapshot):
@@ -299,6 +321,7 @@ func load_snapshot(snapshot) -> bool:
 	var position: Array = snapshot.get("position")
 	global_position = Vector2(float(position[0]), float(position[1]))
 	_facing = StringName(str(snapshot.get("facing")))
+	energy = clampi(int(snapshot.get("energy", MAX_ENERGY)), 0, MAX_ENERGY)
 	velocity = Vector2.ZERO
 	_update_animation()
 	return true

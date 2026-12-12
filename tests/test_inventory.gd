@@ -349,6 +349,20 @@ func _init() -> void:
 	econ.free()
 	ucm.free()
 
+	# --- Phase F1 energy snapshot compatibility ---
+	var probe := Player.new()
+	probe.energy = 37
+	var psnap: Dictionary = probe.get_snapshot()
+	_check(int(psnap.get("energy", -1)) == 37, "player snapshot carries energy")
+	_check(probe.validate_snapshot(psnap), "energy snapshot validates")
+	var legacy_snap := {"position": [100.0, 100.0], "facing": "down"}
+	_check(probe.validate_snapshot(legacy_snap), "legacy snapshot without energy still validates")
+	var bad_energy := {"position": [100.0, 100.0], "facing": "down", "energy": 150}
+	_check(not probe.validate_snapshot(bad_energy), "energy above max rejected")
+	var bad_energy_type := {"position": [100.0, 100.0], "facing": "down", "energy": "full"}
+	_check(not probe.validate_snapshot(bad_energy_type), "non-numeric energy rejected")
+	probe.free()
+
 	print("TEST-INVENTORY %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	inv.free()
 	inv2.free()

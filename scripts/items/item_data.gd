@@ -28,9 +28,11 @@ enum ToolType {
 ## Tool upgrade tier (0 = baseline). Static definition data only, so
 ## existing saves/resources stay compatible without schema changes.
 @export var tier: int = 0
+## Energy restored when eaten via the tool-use action (0 = not edible).
+@export var energy_restore: int = 0
 
 func is_valid() -> bool:
-	return id != &"" and max_stack > 0 and tier >= 0
+	return id != &"" and max_stack > 0 and tier >= 0 and energy_restore >= 0
 
 func is_tool() -> bool:
 	return category == Category.TOOL and tool_type != ToolType.NONE

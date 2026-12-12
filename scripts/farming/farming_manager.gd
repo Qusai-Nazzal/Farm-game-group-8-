@@ -28,6 +28,8 @@ enum Result {
 	INVALID_QUANTITY,
 	WRONG_TOOL,
 	NO_SELECTED_ITEM,
+	EXHAUSTED,
+	FULL,
 }
 
 const ACTION_TILL := &"till"
@@ -36,6 +38,7 @@ const ACTION_WATER := &"water"
 const ACTION_HARVEST := &"harvest"
 const ACTION_BUY := &"buy"
 const ACTION_SELL := &"sell"
+const ACTION_EAT := &"eat"
 const INVALID_CELL := Vector2i(-999, -999)
 const SYNC_VERSION := 1
 const SYNC_TIMEOUT_SECONDS := 10.0
@@ -123,6 +126,39 @@ func can_harvest_at_target(actor: Node) -> bool:
 	var grid := _resolve_grid()
 	return grid != null and grid.can_harvest(cell) == FarmGrid.Result.OK
 
+func _has_energy(actor: Node, amount: int) -> bool:
+	if actor == null:
+		return false
+	var current = actor.get("energy")
+	if current == null:
+		return true
+	return int(current) >= amount
+
+func _spend_energy(actor: Node, amount: int) -> void:
+	if actor == null:
+		return
+	var current = actor.get("energy")
+	if current == null:
+		return
+	actor.set("energy", maxi(0, int(current) - amount))
+
+## Eating is routed through apply_selected_item like other tool uses:
+## authoritative on the host, snapshot-rollback atomic, targeted
+## inventory confirmation via the existing snapshot RPCs.
+func _eat(actor: Node, cell: Vector2i, inventory: PlayerInventory, definition: ItemDefinition) -> int:
+	if _is_client_replica() or not (actor is Player):
+		return _fail(ACTION_EAT, cell, Result.INVALID_ACTOR)
+	if int(actor.get("energy")) >= Player.MAX_ENERGY:
+		return _fail(ACTION_EAT, cell, Result.FULL)
+	if not inventory.has_item(definition.id, 1):
+		return _fail(ACTION_EAT, cell, Result.MISSING_ITEM)
+	var snapshot := inventory.get_snapshot()
+	if not inventory.remove_item(definition.id, 1):
+		inventory.load_snapshot(snapshot)
+		return _fail(ACTION_EAT, cell, Result.MISSING_ITEM)
+	actor.set("energy", mini(Player.MAX_ENERGY, int(actor.get("energy")) + definition.energy_restore))
+	return _complete(ACTION_EAT, cell)
+
 func till_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:
 	if _is_client_replica():
 		return _fail(ACTION_TILL, cell, Result.INVALID_ACTOR)
@@ -132,9 +168,12 @@ func till_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -
 		return _fail(ACTION_TILL, cell, validation)
 	if resolved_inventory == null or not _inventory_has_tool_type(resolved_inventory, ItemDefinition.ToolType.HOE):
 		return _fail(ACTION_TILL, cell, Result.MISSING_ITEM)
+	if not _has_energy(actor, 2):
+		return _fail(ACTION_TILL, cell, Result.EXHAUSTED)
 	var grid_result := _grid.till_cell(cell)
 	if grid_result != FarmGrid.Result.OK:
 		return _fail(ACTION_TILL, cell, int(grid_result))
+	_spend_energy(actor, 2)
 	return _complete(ACTION_TILL, cell)
 
 func plant_seed(actor: Node, cell: Vector2i, seed_item_id: StringName, inventory: PlayerInventory = null) -> int:
@@ -154,6 +193,8 @@ func plant_seed(actor: Node, cell: Vector2i, seed_item_id: StringName, inventory
 		return _fail(ACTION_PLANT, cell, int(grid_result))
 	if not resolved_inventory.has_item(seed_item_id, 1):
 		return _fail(ACTION_PLANT, cell, Result.MISSING_ITEM)
+	if not _has_energy(actor, 1):
+		return _fail(ACTION_PLANT, cell, Result.EXHAUSTED)
 
 	if not resolved_inventory.remove_item(seed_item_id, 1):
 		return _fail(ACTION_PLANT, cell, Result.MISSING_ITEM)
@@ -161,6 +202,7 @@ func plant_seed(actor: Node, cell: Vector2i, seed_item_id: StringName, inventory
 	if grid_result != FarmGrid.Result.OK:
 		resolved_inventory.add_item(seed_item_id, 1)
 		return _fail(ACTION_PLANT, cell, int(grid_result))
+	_spend_energy(actor, 1)
 	return _complete(ACTION_PLANT, cell)
 
 func water_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:
@@ -178,9 +220,12 @@ func water_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) 
 	var data := _grid.get_cell(cell)
 	if StringName(data.get(FarmGrid.KEY_CROP_ID, &"")) == &"":
 		return _fail(ACTION_WATER, cell, Result.NO_CROP)
+	if not _has_energy(actor, 1):
+		return _fail(ACTION_WATER, cell, Result.EXHAUSTED)
 	grid_result = _grid.water_cell(cell)
 	if grid_result != FarmGrid.Result.OK:
 		return _fail(ACTION_WATER, cell, int(grid_result))
+	_spend_energy(actor, 1)
 	return _complete(ACTION_WATER, cell)
 
 func harvest_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:
@@ -203,6 +248,8 @@ func harvest_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null
 	if definition == null:
 		return _fail(ACTION_HARVEST, cell, Result.INVALID_CROP)
 
+	if not _has_energy(actor, 1):
+		return _fail(ACTION_HARVEST, cell, Result.EXHAUSTED)
 	var snapshot := resolved_inventory.get_snapshot()
 	var added := resolved_inventory.add_item(definition.yield_item_id, definition.yield_count)
 	if added != definition.yield_count:
@@ -219,6 +266,7 @@ func harvest_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null
 	if grid_result != FarmGrid.Result.OK:
 		resolved_inventory.load_snapshot(snapshot)
 		return _fail(ACTION_HARVEST, cell, int(grid_result))
+	_spend_energy(actor, 1)
 	crop_harvested.emit(cell, crop_id, definition.yield_item_id, definition.yield_count)
 	return _complete(ACTION_HARVEST, cell)
 
@@ -229,6 +277,8 @@ func apply_selected_item(actor: Node, cell: Vector2i, inventory: PlayerInventory
 	var selected := resolved_inventory.get_selected_item()
 	if selected == null:
 		return _fail(ACTION_PLANT, cell, Result.NO_SELECTED_ITEM)
+	if selected.energy_restore > 0:
+		return _eat(actor, cell, resolved_inventory, selected)
 	match selected.category:
 		ItemDefinition.Category.SEED:
 			return plant_seed(actor, cell, selected.id, resolved_inventory)
@@ -388,7 +438,7 @@ func request_select_slot(slot_index: int) -> void:
 	if inventory != null and inventory.select_slot(slot_index):
 		# Return the authoritative selection so the client replica converges
 		# on the host value instead of any local-only guess.
-		rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+		rpc_id(sender, "_receive_inventory_snapshot", _snapshot_with_energy(actor, inventory))
 
 @rpc("any_peer", "call_remote")
 func request_move_slot(from_index: int, to_index: int) -> void:
@@ -402,7 +452,7 @@ func request_move_slot(from_index: int, to_index: int) -> void:
 		return
 	var inventory := _resolve_inventory(actor, null)
 	if inventory != null and inventory.move_slot(from_index, to_index):
-		rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+		rpc_id(sender, "_receive_inventory_snapshot", _snapshot_with_energy(actor, inventory))
 
 @rpc("any_peer", "call_remote")
 func request_buy(item_id: StringName, quantity: int) -> void:
@@ -435,7 +485,7 @@ func _run_authoritative_transaction(sender: int, is_buy: bool, item_id: StringNa
 	_remote_action_context = false
 	_remote_sender_id = 0
 	if result == Result.OK:
-		rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+		rpc_id(sender, "_receive_inventory_snapshot", _snapshot_with_energy(actor, inventory))
 
 @rpc("any_peer", "call_remote")
 func request_initial_sync() -> void:
@@ -593,6 +643,7 @@ func _players_state_snapshot() -> Array:
 				"name": str(child.name),
 				"position": [(child as Node2D).global_position.x, (child as Node2D).global_position.y],
 				"facing": str(child.call("get_facing")),
+				"energy": (child as Player).energy,
 			})
 	return result
 
@@ -658,7 +709,16 @@ func _is_valid_player_state(entry) -> bool:
 	if float(position[0]) < 0.0 or float(position[0]) > 640.0 or float(position[1]) < 0.0 or float(position[1]) > 368.0:
 		return false
 	var facing := str(entry.get("facing", ""))
-	return facing == "down" or facing == "up" or facing == "left" or facing == "right"
+	if not (facing == "down" or facing == "up" or facing == "left" or facing == "right"):
+		return false
+	if entry.has("energy"):
+		var ev = entry.get("energy")
+		if not (ev is int or ev is float) or not is_finite(float(ev)):
+			return false
+		var ei := int(ev)
+		if float(ev) != float(ei) or ei < 0 or ei > Player.MAX_ENERGY:
+			return false
+	return true
 
 func _apply_players_state(players: Array) -> void:
 	var farm := get_parent()
@@ -674,6 +734,8 @@ func _apply_players_state(players: Array) -> void:
 		if position.size() == 2:
 			node.global_position = Vector2(float(position[0]), float(position[1]))
 		node.set("_facing", StringName(str(entry.get("facing", "down"))))
+		if entry.has("energy"):
+			node.set("energy", clampi(int(entry.get("energy")), 0, Player.MAX_ENERGY))
 
 func _player_name_for_peer(peer_id: int) -> String:
 	return "Player" if peer_id == 1 else "Player_%d" % peer_id
@@ -713,6 +775,18 @@ func _receive_cell_state(cell: Vector2i, data: Dictionary) -> void:
 	if _grid != null:
 		_grid.apply_cell_snapshot(cell, data)
 
+## Inventory snapshot plus the actor's authoritative energy (F1): the
+## synchronizer replicates FROM the owning peer, so host-authoritative
+## energy rides the targeted snapshot instead (validated if present,
+## ignored by PlayerInventory's own snapshot validation).
+func _snapshot_with_energy(actor: Node, inventory: PlayerInventory) -> Dictionary:
+	var snap := inventory.get_snapshot()
+	if actor != null:
+		var e = actor.get("energy")
+		if e != null:
+			snap["energy"] = int(e)
+	return snap
+
 @rpc("authority", "call_remote")
 func _receive_inventory_snapshot(snapshot: Dictionary) -> void:
 	if multiplayer.is_server():
@@ -726,6 +800,8 @@ func _receive_inventory_snapshot(snapshot: Dictionary) -> void:
 	var inventory := local_player.get_node_or_null("PlayerInventory") as PlayerInventory
 	if inventory != null and inventory.validate_snapshot(snapshot):
 		inventory.load_snapshot(snapshot)
+		if snapshot.has("energy"):
+			local_player.set("energy", clampi(int(snapshot["energy"]), 0, Player.MAX_ENERGY))
 
 @rpc("authority", "call_remote")
 func _receive_action_completed(action: StringName, cell: Vector2i) -> void:
@@ -757,7 +833,7 @@ func _run_authoritative_action(sender: int, use_selected: bool) -> void:
 	_remote_action_context = false
 	_remote_sender_id = 0
 	if result == Result.OK and inventory != null:
-		rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+		rpc_id(sender, "_receive_inventory_snapshot", _snapshot_with_energy(actor, inventory))
 
 func _resolve_sender_player(sender: int) -> Node:
 	if sender <= 0 or not is_inside_tree():

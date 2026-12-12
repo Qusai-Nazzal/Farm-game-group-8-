@@ -7,8 +7,9 @@
 script = ExtResource("1_item")
 id = &"cabbage"
 display_name = "Cabbage"
-description = "A firm, leafy cabbage head."
+description = "A firm, leafy cabbage head. Restores 6 energy."
 icon = ExtResource("1_icon")
 category = 1
 max_stack = 20
 sell_price = 14
+energy_restore = 6

@@ -78,6 +78,12 @@ func advance_to_next_day() -> bool:
 	manager.advance_growth_one_day()
 	_day += 1
 	_minutes_since_midnight = MORNING_MINUTES
+	# Sleep restores every player's energy (host copies; replicated).
+	var farm := get_parent()
+	if farm != null:
+		for child in farm.get_children():
+			if child is Player:
+				child.set("energy", Player.MAX_ENERGY)
 	_reset_daily_counters()
 	_is_advancing = false
 

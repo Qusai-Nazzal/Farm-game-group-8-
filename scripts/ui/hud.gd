@@ -23,6 +23,7 @@ extends CanvasLayer
 @onready var _objective_caption: Label = %ObjectiveCaption
 @onready var _objective_label: Label = %ObjectiveLabel
 @onready var _money_panel: PanelContainer = $HUDRoot/MoneyPanel
+@onready var _energy_fill: ColorRect = %EnergyFill
 @onready var _objective_panel: PanelContainer = $HUDRoot/ObjectivePanel
 @onready var _prompt_panel: PanelContainer = $HUDRoot/PromptPanel
 
@@ -151,6 +152,25 @@ func _process(delta: float) -> void:
 	if _prompt_accum >= 0.1:
 		_prompt_accum = 0.0
 		_update_prompt()
+		_update_energy_bar()
+
+func _update_energy_bar() -> void:
+	if _energy_fill == null:
+		return
+	var player := GameManager.get_local_player()
+	var energy_val: int = Player.MAX_ENERGY
+	if player != null:
+		var e = player.get("energy")
+		if e != null:
+			energy_val = int(e)
+	var frac := clampf(float(energy_val) / float(Player.MAX_ENERGY), 0.0, 1.0)
+	_energy_fill.scale.x = frac
+	if frac < 0.3:
+		_energy_fill.color = Color(0.85, 0.35, 0.25)
+	elif frac < 0.6:
+		_energy_fill.color = Color(0.92, 0.65, 0.25)
+	else:
+		_energy_fill.color = Color(0.435, 0.749, 0.29)
 
 func _update_prompt() -> void:
 	var text := ""
@@ -440,6 +460,10 @@ func _failure_message(action: StringName, reason: int) -> String:
 					return "Missing item"
 		FarmingManager.Result.INVENTORY_FULL:
 			return "Inventory is full"
+		FarmingManager.Result.EXHAUSTED:
+			return "Too tired — eat or sleep"
+		FarmingManager.Result.FULL:
+			return "Too full to eat"
 		FarmingManager.Result.WRONG_TOOL:
 			return "Wrong tool selected"
 		FarmingManager.Result.NO_SELECTED_ITEM:
