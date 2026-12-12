@@ -1,0 +1,62 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="1_tex"]
+[ext_resource type="Script" path="res://scripts/npc/farmer_oliver.gd" id="2_script"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oliver"]
+atlas = ExtResource("1_tex")
+region = Rect2(0, 144, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_oliver"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oliver")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 1.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_oliver"]
+size = Vector2(12, 8)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_oliver"]
+radius = 28.0
+
+[node name="FarmerOliver" type="Node2D"]
+script = ExtResource("2_script")
+
+[node name="Shadow" type="Polygon2D" parent="."]
+position = Vector2(0, 2)
+color = Color(0.09, 0.14, 0.07, 0.28)
+polygon = PackedVector2Array(-6, 0, -3, 2, 3, 2, 6, 0, 3, -2, -3, -2)
+antialiased = false
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+modulate = Color(1.15, 1.05, 0.85, 1)
+position = Vector2(0, -8)
+sprite_frames = SubResource("SpriteFrames_oliver")
+animation = &"idle"
+
+[node name="Body" type="StaticBody2D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body"]
+position = Vector2(0, -3)
+shape = SubResource("RectangleShape2D_oliver")
+
+[node name="InteractionArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractionArea"]
+shape = SubResource("CircleShape2D_oliver")
+
+[node name="PromptMarker" type="Polygon2D" parent="."]
+visible = false
+position = Vector2(0, -30)
+z_index = 5
+color = Color(0.95, 0.75, 0.25, 1)
+polygon = PackedVector2Array(0, -6, 4, 0, 0, 6, -4, 0)

@@ -13,6 +13,9 @@
 [ext_resource type="Script" path="res://scripts/systems/quest_manager.gd" id="12_objmgr"]
 [ext_resource type="ObjectiveDefinition" path="res://resources/objectives/harvest_crops.tres" id="13_objdef"]
 [ext_resource type="Script" path="res://scripts/systems/day_night_cycle.gd" id="14_daysum"]
+[ext_resource type="PackedScene" path="res://scenes/npc/FarmerOliver.tscn" id="16_oliver"]
+[ext_resource type="Script" path="res://scripts/ai/oliver_service.gd" id="17_olsvc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/DialoguePanel.tscn" id="18_dlgp"]
 
 [node name="Farm" type="Node2D" unique_id=1535862818]
 
@@ -76,6 +79,14 @@ spawn_path = NodePath("..")
 auto_spawn = false
 spawnable_scenes = PackedStringArray("res://scenes/player/Player.tscn")
 script = ExtResource("15_pspn")
+
+[node name="FarmerOliver" parent="." instance=ExtResource("16_oliver")]
+position = Vector2(140, 296)
+
+[node name="OliverService" type="Node" parent="."]
+script = ExtResource("17_olsvc")
+
+[node name="DialoguePanel" parent="OliverService" instance=ExtResource("18_dlgp")]
 
 [node name="PlayerCamera" type="Camera2D" parent="." unique_id=794980803 instance=ExtResource("4_2vybq")]
 position = Vector2(216, 264)

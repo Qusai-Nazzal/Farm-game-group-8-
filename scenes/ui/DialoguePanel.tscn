@@ -1,0 +1,84 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://scripts/ui/oliver_dialogue_panel.gd" id="2_script"]
+
+[node name="DialoguePanel" type="CanvasLayer"]
+layer = 15
+visible = false
+script = ExtResource("2_script")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("1_theme")
+
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.12, 0.08, 0.05, 0.35)
+
+[node name="Panel" type="PanelContainer" parent="Root"]
+layout_mode = 0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -190.0
+offset_top = -130.0
+offset_right = 190.0
+offset_bottom = 130.0
+theme_type_variation = &"Card"
+
+[node name="Margin" type="MarginContainer" parent="Root/Panel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Body" type="VBoxContainer" parent="Root/Panel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Root/Panel/Margin/Body"]
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Farmer Oliver"
+horizontal_alignment = 1
+
+[node name="HistoryLabel" type="RichTextLabel" parent="Root/Panel/Margin/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 110)
+layout_mode = 2
+size_flags_vertical = 3
+scroll_following = true
+
+[node name="InputRow" type="HBoxContainer" parent="Root/Panel/Margin/Body"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="InputLine" type="LineEdit" parent="Root/Panel/Margin/Body/InputRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Say something..."
+
+[node name="SendButton" type="Button" parent="Root/Panel/Margin/Body/InputRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 36)
+layout_mode = 2
+focus_mode = 0
+text = "Send"
+
+[node name="CloseButton" type="Button" parent="Root/Panel/Margin/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Close"

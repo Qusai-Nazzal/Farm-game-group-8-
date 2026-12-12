@@ -138,8 +138,14 @@ func _try_harvest_target() -> bool:
 	if manager == null or _inventory == null:
 		return false
 	if _game_mode() == 2:
-		manager.rpc_id(1, "request_harvest")
-		return true
+		# Only dispatch when the replica crop is actually harvestable;
+		# otherwise fall through so interaction_requested can reach NPCs.
+		var cell := manager.get_target_cell(self)
+		var grid := manager.get_grid()
+		if cell != FarmingManager.INVALID_CELL and grid != null and grid.can_harvest(cell) == FarmGrid.Result.OK:
+			manager.rpc_id(1, "request_harvest")
+			return true
+		return false
 	var cell := manager.get_target_cell(self)
 	return manager.harvest_cell(self, cell, _inventory) == FarmingManager.Result.OK
 
