@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/shop_menu.gd" id="1_34qjv"]
 [ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_hadpg"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/coin.png" id="3_coin"]
 
 [node name="ShopMenu" type="CanvasLayer" unique_id=325407816]
 layer = 12
@@ -30,10 +31,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -160.0
-offset_top = -160.0
-offset_right = 160.0
-offset_bottom = 160.0
+offset_left = -176.0
+offset_top = -172.0
+offset_right = 176.0
+offset_bottom = 172.0
 theme_type_variation = &"Card"
 
 [node name="Margin" type="MarginContainer" parent="Root/Panel" unique_id=1610231547]
@@ -43,33 +44,51 @@ mouse_filter = 2
 [node name="Body" type="VBoxContainer" parent="Root/Panel/Margin" unique_id=2089338182]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
-[node name="Heading" type="Label" parent="Root/Panel/Margin/Body" unique_id=981311653]
-layout_mode = 2
-theme_type_variation = &"Heading"
-text = "Shop"
-horizontal_alignment = 1
-
-[node name="MoneyRow" type="HBoxContainer" parent="Root/Panel/Margin/Body" unique_id=459445366]
+[node name="HeaderRow" type="HBoxContainer" parent="Root/Panel/Margin/Body" unique_id=770060001]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
-alignment = 1
 
-[node name="MoneyCaption" type="Label" parent="Root/Panel/Margin/Body/MoneyRow" unique_id=697953674]
+[node name="Heading" type="Label" parent="Root/Panel/Margin/Body/HeaderRow" unique_id=981311653]
 layout_mode = 2
-theme_type_variation = &"Caption"
-text = "MONEY"
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"Heading"
+text = "Shop"
 
-[node name="MoneyValue" type="Label" parent="Root/Panel/Margin/Body/MoneyRow" unique_id=1335897126]
+[node name="CoinIcon" type="TextureRect" parent="Root/Panel/Margin/Body/HeaderRow" unique_id=770060002]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("3_coin")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MoneyValue" type="Label" parent="Root/Panel/Margin/Body/HeaderRow" unique_id=1335897126]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 text = "100 g"
 
-[node name="RowsContainer" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=205515468]
+[node name="RowsContainer" type="HBoxContainer" parent="Root/Panel/Margin/Body" unique_id=205515468]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="BuyColumn" type="VBoxContainer" parent="Root/Panel/Margin/Body/RowsContainer" unique_id=770060003]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="SellColumn" type="VBoxContainer" parent="Root/Panel/Margin/Body/RowsContainer" unique_id=770060004]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_constants/separation = 4
 
@@ -77,11 +96,13 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
+mouse_filter = 2
 horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="HintLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=548703634]
 layout_mode = 2
+mouse_filter = 2
 theme_type_variation = &"Caption"
 text = "B / Esc close"
 horizontal_alignment = 1

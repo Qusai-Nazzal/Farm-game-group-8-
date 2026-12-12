@@ -12,10 +12,17 @@ signal inventory_closed
 @export var dialogue_panel_path: NodePath = NodePath("../Farm/OliverService/DialoguePanel")
 
 var _slots: Array[Node] = []
+var _bound_inventory: Node
 
 @onready var _slot_grid: GridContainer = %SlotGrid
 @onready var _selected_item_label: Label = %SelectedItemLabel
+@onready var _detail_panel: VBoxContainer = %DetailPanel
+@onready var _detail_meta_label: Label = %DetailMetaLabel
+@onready var _detail_desc_label: Label = %DetailDescLabel
 @onready var _empty_label: Label = %EmptyLabel
+@onready var _panel: PanelContainer = $Root/Panel
+
+var _open_tween: Tween
 
 func _ready() -> void:
 	visible = false
@@ -28,8 +35,15 @@ func open_panel() -> void:
 		return
 	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT and not GameManager.session_ready:
 		return
+	_connect_inventory_signals()
 	refresh_inventory()
 	visible = true
+	if _panel != null:
+		_panel.modulate.a = 0.0
+		if _open_tween != null and _open_tween.is_valid():
+			_open_tween.kill()
+		_open_tween = create_tween()
+		_open_tween.tween_property(_panel, "modulate:a", 1.0, 0.14)
 	_set_player_input_enabled(false)
 	inventory_opened.emit()
 
@@ -86,28 +100,51 @@ func refresh_inventory() -> void:
 func _update_footer(inventory: Node, snapshot: Array, selected_index: int, inventory_is_empty: bool) -> void:
 	if _selected_item_label == null:
 		return
-	if inventory == null:
-		_selected_item_label.text = "No inventory"
+	var has_item := false
+	var definition = null
+	var quantity := 0
+	if inventory != null and not inventory_is_empty and selected_index >= 0 and selected_index < snapshot.size():
+		var selected_snapshot: Dictionary = snapshot[selected_index]
+		quantity = int(selected_snapshot.get("quantity", 0))
+		if quantity > 0:
+			has_item = true
+			var database = inventory.get("database")
+			if database != null and database.has_method("get_item"):
+				definition = database.call("get_item", StringName(selected_snapshot.get("item_id", &"")))
+	if _detail_panel != null:
+		_detail_panel.visible = has_item
+	if not has_item:
+		_selected_item_label.text = "None" if inventory != null else "No inventory"
+		if inventory_is_empty and inventory != null:
+			_selected_item_label.text = "No items"
+		if _detail_meta_label != null:
+			_detail_meta_label.text = ""
+		if _detail_desc_label != null:
+			_detail_desc_label.text = ""
 		return
-	if inventory_is_empty:
-		_selected_item_label.text = "No items"
-		return
-	if selected_index < 0 or selected_index >= snapshot.size():
-		_selected_item_label.text = "None"
-		return
-	var selected_snapshot: Dictionary = snapshot[selected_index]
-	var quantity := int(selected_snapshot.get("quantity", 0))
-	if quantity <= 0:
-		_selected_item_label.text = "None"
-		return
-	var database = inventory.get("database")
-	var definition = database.call("get_item", StringName(selected_snapshot.get("item_id", &""))) if database != null and database.has_method("get_item") else null
-	var display_text := str(selected_snapshot.get("item_id", ""))
+	var display_text := str(snapshot[selected_index].get("item_id", ""))
 	if definition != null:
 		display_text = str(definition.display_name)
-	if quantity > 1:
-		display_text += " ×%d" % quantity
 	_selected_item_label.text = display_text
+	if _detail_meta_label != null:
+		_detail_meta_label.text = "%s · ×%d" % [_category_text(definition), quantity]
+	if _detail_desc_label != null:
+		_detail_desc_label.text = str(definition.description) if definition != null else ""
+
+func _category_text(definition) -> String:
+	if definition == null:
+		return "Item"
+	match definition.category:
+		ItemDefinition.Category.SEED:
+			return "Seed"
+		ItemDefinition.Category.CROP:
+			return "Crop"
+		ItemDefinition.Category.TOOL:
+			return "Tool"
+		ItemDefinition.Category.MATERIAL:
+			return "Material"
+		_:
+			return "Item"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible:
@@ -138,6 +175,17 @@ func _on_slot_clicked(slot_index: int) -> void:
 
 func _connect_inventory_signals() -> void:
 	var inventory := _get_inventory()
+	# The local player spawns after this menu's _ready, so (re)bind lazily:
+	# on open, swap from any stale inventory instance to the live one.
+	if inventory != _bound_inventory:
+		if _bound_inventory != null and is_instance_valid(_bound_inventory):
+			var old_changed := Callable(self, "refresh_inventory")
+			if _bound_inventory.is_connected("inventory_changed", old_changed):
+				_bound_inventory.disconnect("inventory_changed", old_changed)
+			var old_selected := Callable(self, "_on_inventory_selected_slot_changed")
+			if _bound_inventory.is_connected("selected_slot_changed", old_selected):
+				_bound_inventory.disconnect("selected_slot_changed", old_selected)
+		_bound_inventory = inventory
 	if inventory != null:
 		if inventory.has_signal("inventory_changed"):
 			var changed_callable := Callable(self, "refresh_inventory")

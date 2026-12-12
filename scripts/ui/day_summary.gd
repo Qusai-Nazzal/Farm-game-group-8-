@@ -28,11 +28,19 @@ var _snapshot_objective_text: String = "Harvest crops: 0 / 5"
 @onready var _objective_label: Label = %ObjectiveLabel
 @onready var _feedback_label: Label = %FeedbackLabel
 @onready var _continue_button: Button = %ContinueButton
+@onready var _panel: PanelContainer = $Root/Panel
+
+var _reveal_rows: Array = []
+var _reveal_tween: Tween
 
 func _ready() -> void:
 	visible = false
 	if _continue_button != null and not _continue_button.pressed.is_connected(_on_continue_pressed):
 		_continue_button.pressed.connect(_on_continue_pressed)
+	for row_path in ["Root/Panel/Margin/Body/DayLabel", "Root/Panel/Margin/Body/HarvestRow", "Root/Panel/Margin/Body/SalesRow", "Root/Panel/Margin/Body/ObjectiveRow"]:
+		var row := get_node_or_null(row_path) as Control
+		if row != null:
+			_reveal_rows.append(row)
 	_connect_day_cycle()
 
 func open_panel() -> void:
@@ -44,7 +52,24 @@ func open_panel() -> void:
 	_set_player_input_enabled(false)
 	_refresh_labels_from_snapshot()
 	_set_feedback("")
+	_play_reveal()
+	if _continue_button != null:
+		_continue_button.call_deferred("grab_focus")
 	summary_opened.emit()
+
+func _play_reveal() -> void:
+	if _reveal_tween != null and _reveal_tween.is_valid():
+		_reveal_tween.kill()
+	_reveal_tween = create_tween()
+	if _panel != null:
+		_panel.modulate.a = 0.0
+		_reveal_tween.tween_property(_panel, "modulate:a", 1.0, 0.15)
+	for i in _reveal_rows.size():
+		var row := _reveal_rows[i] as Control
+		if row == null:
+			continue
+		row.modulate.a = 0.0
+		_reveal_tween.parallel().tween_property(row, "modulate:a", 1.0, 0.16).set_delay(0.06 + float(i) * 0.09)
 
 func close_panel(restore_player_input: bool = true) -> void:
 	if not visible:

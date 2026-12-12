@@ -25,8 +25,13 @@ var _pending_shop_item: StringName = &""
 var _pending_shop_is_buy: bool = true
 
 @onready var _money_value: Label = %MoneyValue
-@onready var _rows_container: VBoxContainer = %RowsContainer
+@onready var _rows_container: HBoxContainer = %RowsContainer
+@onready var _buy_column: VBoxContainer = %BuyColumn
+@onready var _sell_column: VBoxContainer = %SellColumn
 @onready var _feedback_label: Label = %FeedbackLabel
+@onready var _panel: PanelContainer = $Root/Panel
+
+var _open_tween: Tween
 
 func _ready() -> void:
 	visible = false
@@ -41,6 +46,16 @@ func open_panel() -> void:
 	_close_inventory_menu()
 	refresh_shop()
 	visible = true
+	if _panel != null:
+		_panel.modulate.a = 0.0
+		if _open_tween != null and _open_tween.is_valid():
+			_open_tween.kill()
+		_open_tween = create_tween()
+		_open_tween.tween_property(_panel, "modulate:a", 1.0, 0.14)
+	if not _buy_rows.is_empty():
+		var first_button: Button = _buy_rows[0].get("button", null)
+		if first_button != null:
+			first_button.call_deferred("grab_focus")
 	_set_player_input_enabled(false)
 	shop_opened.emit()
 
@@ -126,11 +141,16 @@ func _ensure_rows_built(database: ItemDatabase) -> void:
 	if _rows_built and _rows_database == database:
 		return
 
-	for child in _rows_container.get_children():
-		_rows_container.remove_child(child)
-		child.queue_free()
+	for column in [_buy_column, _sell_column]:
+		if column == null:
+			continue
+		for child in column.get_children():
+			column.remove_child(child)
+			child.queue_free()
 	_buy_rows.clear()
 	_sell_rows.clear()
+	_add_section_caption(_buy_column, "BUY")
+	_add_section_caption(_sell_column, "SELL")
 
 	for definition in database.items:
 		if definition != null and definition.buy_price >= 0:
@@ -142,22 +162,55 @@ func _ensure_rows_built(database: ItemDatabase) -> void:
 	_rows_database = database
 	_rows_built = true
 
+func _add_section_caption(column: VBoxContainer, text: String) -> void:
+	if column == null:
+		return
+	var caption := Label.new()
+	caption.theme_type_variation = &"Caption"
+	caption.text = text
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(caption)
+
 func _add_row(definition: ItemDefinition, is_buy: bool) -> void:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 8)
-	_rows_container.add_child(row)
+	var column: VBoxContainer = _buy_column if is_buy else _sell_column
+	if column == null:
+		return
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"Card"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(card)
+
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 4)
+	margin.add_theme_constant_override("margin_top", 4)
+	margin.add_theme_constant_override("margin_right", 4)
+	margin.add_theme_constant_override("margin_bottom", 4)
+	card.add_child(margin)
+
+	var body := VBoxContainer.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_theme_constant_override("separation", 2)
+	margin.add_child(body)
+
+	var top_row := HBoxContainer.new()
+	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_theme_constant_override("separation", 6)
+	body.add_child(top_row)
 
 	var slot_scene := load(SLOT_SCENE_PATH) as PackedScene
 	var slot: Node = slot_scene.instantiate()
 	slot.set("slot_index", -1)
 	slot.set("clickable", false)
-	row.add_child(slot)
+	slot.set("custom_minimum_size", Vector2(36, 36))
+	top_row.add_child(slot)
 
 	var info := VBoxContainer.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(info)
+	info.add_theme_constant_override("separation", 0)
+	top_row.add_child(info)
 
 	var name_label := Label.new()
 	name_label.text = definition.display_name
@@ -171,10 +224,9 @@ func _add_row(definition: ItemDefinition, is_buy: bool) -> void:
 
 	var button := Button.new()
 	button.text = "Buy 1" if is_buy else "Sell 1"
-	button.custom_minimum_size = Vector2(96, 32)
-	button.focus_mode = Control.FOCUS_NONE
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(button)
+	button.custom_minimum_size = Vector2(0, 26)
+	button.focus_mode = Control.FOCUS_ALL
+	body.add_child(button)
 	if is_buy:
 		button.pressed.connect(_on_buy_pressed.bind(definition.id))
 	else:
@@ -211,6 +263,15 @@ func _refresh_rows(rows: Array[Dictionary], inventory: PlayerInventory, database
 		if detail_label != null:
 			var price_text := "%dg" % price if price >= 0 else "Not tradable"
 			detail_label.text = "Owned: %d • %s" % [owned, price_text]
+			var tint := Color(0.529, 0.314, 0.184)
+			if is_buy and price >= 0:
+				var econ := _get_economy()
+				var money_now := int(econ.call("get_money")) if econ != null and econ.has_method("get_money") else 0
+				if money_now < price:
+					tint = Color(0.72, 0.31, 0.18)
+			elif not is_buy and owned <= 0:
+				tint = Color(0.55, 0.48, 0.38)
+			detail_label.add_theme_color_override("font_color", tint)
 		if button != null:
 			button.disabled = definition == null or price < 0
 
