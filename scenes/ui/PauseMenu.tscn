@@ -61,7 +61,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Resume"
 
 [node name="SaveGameButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=770020001]
@@ -69,7 +69,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Save Game"
 
 [node name="SettingsButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=770020002]
@@ -77,7 +77,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Settings"
 
 [node name="ReturnToMenuButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=74655242]
@@ -85,7 +85,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Return to Main Menu"
 
 [node name="RootHintLabel" type="Label" parent="Root/Panel/Margin/Body/RootView" unique_id=1349114233]
@@ -119,7 +119,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Return to Menu"
 
 [node name="CancelReturnButton" type="Button" parent="Root/Panel/Margin/Body/ConfirmView" unique_id=2074742433]
@@ -127,7 +127,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Cancel"
 
 [node name="SettingsPanel" parent="Root/Panel/Margin/Body" unique_id=770020003 instance=ExtResource("3_disp")]

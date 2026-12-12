@@ -168,6 +168,8 @@ func _show_root_view() -> void:
 		_confirm_view.visible = false
 	if _settings_panel != null:
 		_settings_panel.visible = false
+	if _resume_button != null and not _resume_button.disabled:
+		_resume_button.call_deferred("grab_focus")
 
 func _show_settings_view() -> void:
 	_confirming_return = false
@@ -178,12 +180,29 @@ func _show_settings_view() -> void:
 	if _settings_panel != null:
 		_settings_panel.visible = true
 		_settings_panel.refresh()
+		var first := _first_enabled_button(_settings_panel)
+		if first != null:
+			first.call_deferred("grab_focus")
+
+func _first_enabled_button(node: Node) -> Button:
+	if node == null:
+		return null
+	if node is Button:
+		var b := node as Button
+		return b if not b.disabled else null
+	for child in node.get_children():
+		var found := _first_enabled_button(child)
+		if found != null:
+			return found
+	return null
 
 func _show_confirm_view() -> void:
 	if _root_view != null:
 		_root_view.visible = false
 	if _confirm_view != null:
 		_confirm_view.visible = true
+	if _cancel_return_button != null:
+		_cancel_return_button.call_deferred("grab_focus")
 
 func _set_all_buttons_enabled(enabled: bool) -> void:
 	for button in [_resume_button, _save_game_button, _settings_button, _return_button, _confirm_return_button, _cancel_return_button]:
