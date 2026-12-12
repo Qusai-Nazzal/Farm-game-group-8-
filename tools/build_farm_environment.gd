@@ -240,6 +240,20 @@ func _ready() -> void:
 		if grid.is_in_bounds(hay_cell) and int(grid.call("get_terrain", hay_cell)) == 0:
 			var hay_bottom: Vector2 = grid.call("cell_to_world", hay_cell) + Vector2(0, 8)
 			_add_dressing_sprite(farm, "HayProp", VENDOR + "/props/hay_bale.png", hay_bottom)
+	# Objectives (F3): wire the definition list (harvest legacy first).
+	var objective_mgr := farm.get_node_or_null("ObjectiveManager")
+	if objective_mgr != null:
+		var objective_list: Array[ObjectiveDefinition] = []
+		for objective_path in [
+			"res://resources/objectives/harvest_crops.tres",
+			"res://resources/objectives/sell_produce.tres",
+			"res://resources/objectives/craft_first.tres",
+			"res://resources/objectives/earn_100.tres",
+		]:
+			objective_list.append(load(objective_path) as ObjectiveDefinition)
+		objective_mgr.set("definitions", objective_list)
+		objective_mgr.set("definition", load("res://resources/objectives/harvest_crops.tres"))
+
 	# Crafting service + workbench (E.9.3): scene-owned manager wired to
 	# the item database and recipe resources; bench prop with a trunk-like
 	# single-cell blocker so the player stands beside it to interact.

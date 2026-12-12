@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ObjectiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/objective_data.gd" id="1_objdef"]
+
+[resource]
+script = ExtResource("1_objdef")
+objective_id = &"earn_100"
+display_name = "Earn 100g"
+description = "Earn 100g from selling produce."
+action = &"earn"
+target_count = 100
+reward_money = 50

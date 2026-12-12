@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ObjectiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/objective_data.gd" id="1_objdef"]
+
+[resource]
+script = ExtResource("1_objdef")
+objective_id = &"craft_first"
+display_name = "First Craft"
+description = "Craft any 2 items at the workbench."
+action = &"craft"
+target_count = 2
+reward_money = 40

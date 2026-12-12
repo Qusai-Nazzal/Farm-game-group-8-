@@ -64,5 +64,57 @@ func _init() -> void:
 	_check(not dc.validate_snapshot({"day": 0, "minutes": 360}), "day 0 rejected")
 	dc.free()
 
+	# --- Phase F3 generalized objectives ---
+	var harvest_def := ObjectiveDefinition.new()
+	harvest_def.objective_id = &"harvest_crops"
+	harvest_def.action = &"harvest"
+	harvest_def.target_count = 5
+	harvest_def.reward_money = 25
+	_check(harvest_def.is_valid(), "harvest definition valid")
+	var sell_def := ObjectiveDefinition.new()
+	sell_def.objective_id = &"sell_produce"
+	sell_def.action = &"sell"
+	sell_def.target_count = 10
+	sell_def.reward_money = 30
+	_check(sell_def.is_valid(), "sell definition valid")
+	var bad_action := ObjectiveDefinition.new()
+	bad_action.objective_id = &"bad"
+	bad_action.action = &"fish"
+	bad_action.target_count = 1
+	_check(not bad_action.is_valid(), "unknown action rejected")
+	var zero_target := ObjectiveDefinition.new()
+	zero_target.objective_id = &"zero"
+	zero_target.action = &"earn"
+	zero_target.target_count = 0
+	_check(not zero_target.is_valid(), "zero target rejected")
+	var pie_filter := ObjectiveDefinition.new()
+	pie_filter.objective_id = &"sell_pies"
+	pie_filter.action = &"sell"
+	pie_filter.item_id = &"pumpkin_pie"
+	pie_filter.target_count = 2
+	_check(pie_filter.matches_item(&"pumpkin_pie") and not pie_filter.matches_item(&"carrot"), "item filter matches selectively")
+
+	var om := ObjectiveManager.new()
+	om.definitions = [harvest_def, sell_def] as Array[ObjectiveDefinition]
+	for i in 7:
+		om.call("_on_crop_harvested", Vector2i.ZERO, &"carrot", &"carrot", 1)
+	var hstate: Dictionary = om.get_objective_state(&"harvest_crops")
+	_check(int(hstate["progress"]) == 5 and bool(hstate["completed"]), "harvest progresses to target and completes (clamped)")
+	_check(not bool(hstate["reward_claimed"]), "reward unclaimed without farming manager in tree (grant deferred)")
+	_check(om.get_objective_id() == &"sell_produce", "active objective advances to sell after harvest completes")
+	om.call("_on_item_sold", &"carrot", 3, 45)
+	_check(int(om.get_objective_state(&"sell_produce")["progress"]) == 3, "sell progress +3 by quantity")
+	var legacy := {"objective_id": "harvest_crops", "progress": 2, "completed": false, "reward_claimed": false, "reward_money": 25}
+	_check(om.validate_snapshot(legacy), "legacy single-objective snapshot validates")
+	_check(om.load_snapshot(legacy), "legacy snapshot loads")
+	_check(int(om.get_objective_state(&"harvest_crops")["progress"]) == 2, "legacy progress 2 restored")
+	var new_snap: Dictionary = om.get_snapshot()
+	_check(om.validate_snapshot(new_snap), "new multi-objective snapshot validates")
+	var corrupt := {"objectives": [{"objective_id": "harvest_crops", "progress": 99, "completed": false, "reward_claimed": false}]}
+	_check(not om.validate_snapshot(corrupt), "over-target progress rejected")
+	var dup_snap := {"objectives": [{"objective_id": "harvest_crops", "progress": 1, "completed": false, "reward_claimed": false}, {"objective_id": "harvest_crops", "progress": 1, "completed": false, "reward_claimed": false}]}
+	_check(not om.validate_snapshot(dup_snap), "duplicate objective entries rejected")
+	om.free()
+
 	print("TEST-FARMING %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(0 if _failures == 0 else 1)
