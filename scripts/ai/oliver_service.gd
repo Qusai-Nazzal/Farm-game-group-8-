@@ -1,18 +1,23 @@
 extends Node
 ## Scene-owned conversation service for Farmer Oliver.
-## Slice 6.2 backend is a deterministic canned responder; the public API
-## (start/submit/cancel via close, message_appended signal) is the stable
-## seam that Slice 6.4 will back with NobodyWho inference without UI or
-## interaction changes. In multiplayer this slice, only single-player and
-## the host-local conversation run the canned backend against live state;
-## clients receive an explicit host-only notice (real host-routed
-## inference arrives in Slice 6.7).
+## Backend: NobodyWho local GGUF inference (Slice 6.4) with the original
+## deterministic canned responder as fallback whenever the model is
+## loading, unavailable, cancelled, or timed out. The public API
+## (start/submit/close, message_appended + generation_state_changed
+## signals) is the stable seam for the future NobodyWho streaming and
+## Slice 6.7 host-routed multiplayer inference. In multiplayer, only
+## single-player and the host-local conversation run inference; clients
+## receive an explicit host-only notice until Slice 6.7.
 
 signal conversation_opened(peer_id: int)
 signal message_appended(role: String, text: String)
 signal conversation_closed(peer_id: int)
+signal generation_state_changed(busy: bool)
 
 const BREAK_RANGE := 96.0
+const MODEL_PATH := "hf://NobodyWho/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q4_K_M.gguf"
+const GENERATION_TIMEOUT_SECONDS := 20.0
+const SYSTEM_PROMPT := "You are Farmer Oliver, a friendly retired farmer mentor in a cozy farming game. Answer in 1-3 short warm sentences. Only use facts from the supplied game context; never invent prices, items, weather, crops, or events. If you are unsure, say so kindly."
 const CLIENT_ONLY_LINE := "Oliver is listening on the host's farm for now — full conversations arrive in a later update."
 
 var _active_peer_id: int = 0
@@ -20,6 +25,14 @@ var _is_open: bool = false
 var _greeted: bool = false
 var _turn_index: int = 0
 var _history: Array[Dictionary] = []
+var _chat: Variant = null
+var _model_loading: bool = false
+var _model_ready: bool = false
+var _model_failed: bool = false
+var _generating: bool = false
+var _generation_id: int = 0
+var _generation_timer: Timer
+var _pending_player_text: String = ""
 
 @onready var _panel: DialoguePanel = $DialoguePanel
 
@@ -68,10 +81,140 @@ func submit_message(text: String) -> void:
 	if trimmed.is_empty():
 		return
 	_append_message("player", trimmed)
-	_append_message("oliver", _respond(trimmed))
+	if _game_mode() == 2:
+		_append_message("oliver", CLIENT_ONLY_LINE)
+	elif _model_ready and _chat != null and not _generating:
+		_start_generation(trimmed)
+	else:
+		if not _model_failed and not _model_loading:
+			_start_model_load()
+		_append_message("oliver", _respond(trimmed))
 	_turn_index += 1
 
+func _start_model_load() -> void:
+	if _model_loading or _model_ready or _model_failed:
+		return
+	if not ClassDB.class_exists("NobodyWhoChat"):
+		_model_failed = true
+		return
+	_model_loading = true
+	_load_model_async()
+
+func _load_model_async() -> void:
+	var chat = await NobodyWhoChat.create(MODEL_PATH, {
+		"n_ctx": 2048,
+		"system_prompt": SYSTEM_PROMPT,
+		"template_variables": {"enable_thinking": false},
+		"sampler": NobodyWhoSamplerPresets.temperature(0.3),
+	})
+	_model_loading = false
+	if chat == null:
+		_model_failed = true
+		return
+	_chat = chat
+	_model_ready = true
+
+func _start_generation(player_text: String) -> void:
+	_generation_id += 1
+	var request_id := _generation_id
+	_generating = true
+	_pending_player_text = player_text
+	generation_state_changed.emit(true)
+	if _generation_timer == null:
+		_generation_timer = Timer.new()
+		_generation_timer.one_shot = true
+		_generation_timer.timeout.connect(_on_generation_timeout)
+		add_child(_generation_timer)
+	_generation_timer.start(GENERATION_TIMEOUT_SECONDS)
+	var prompt := _build_model_prompt(player_text)
+	_generate_async(prompt, player_text, request_id)
+
+func _generate_async(prompt: String, player_text: String, request_id: int) -> void:
+	var stream = await _chat.ask(prompt)
+	if stream == null:
+		_finish_generation(request_id, _respond(player_text))
+		return
+	var full: String = await stream.completed()
+	if request_id != _generation_id or not _is_open:
+		return
+	_finish_generation(request_id, full)
+
+func _finish_generation(request_id: int, text: String) -> void:
+	if request_id != _generation_id:
+		return
+	_generating = false
+	if _generation_timer != null:
+		_generation_timer.stop()
+	generation_state_changed.emit(false)
+	var cleaned := _clean_model_reply(text)
+	if cleaned.is_empty():
+		cleaned = _respond(_pending_player_text)
+	_append_message("oliver", cleaned)
+
+func _cancel_generation() -> void:
+	if not _generating:
+		return
+	_generation_id += 1
+	_generating = false
+	if _generation_timer != null:
+		_generation_timer.stop()
+	if _chat != null and _chat.has_method("stop_generation"):
+		_chat.stop_generation()
+	generation_state_changed.emit(false)
+
+func _on_generation_timeout() -> void:
+	if not _generating:
+		return
+	_generation_id += 1
+	_generating = false
+	if _chat != null and _chat.has_method("stop_generation"):
+		_chat.stop_generation()
+	generation_state_changed.emit(false)
+	_append_message("oliver", _respond(_pending_player_text))
+
+func _build_model_prompt(player_text: String) -> String:
+	var ctx := _build_context(_active_peer_id)
+	var lines: Array[String] = ["[Game context — use only these facts]"]
+	if ctx.has("day"):
+		lines.append("Day: %d" % int(ctx["day"]))
+	if ctx.has("time"):
+		lines.append("Time: %s" % str(ctx["time"]))
+	if ctx.has("money"):
+		lines.append("Shared money: %d coins" % int(ctx["money"]))
+	if ctx.has("objective_text"):
+		lines.append("Objective: %s" % str(ctx["objective_text"]))
+	if ctx.has("daily_harvests"):
+		lines.append("Today so far: %d harvests, %dg sales income" % [int(ctx["daily_harvests"]), int(ctx["daily_sales"])])
+	if ctx.has("farm_tilled"):
+		lines.append("Farm: %d tilled plots, %d planted, %d ripe, %d thirsty" % [int(ctx["farm_tilled"]), int(ctx["farm_planted"]), int(ctx["farm_mature"]), int(ctx["farm_unwatered"])])
+	if ctx.has("inventory_summary"):
+		lines.append("Player inventory: %s" % str(ctx["inventory_summary"]))
+	lines.append("[/Game context]")
+	return "\n".join(lines) + "\n\n" + player_text
+
+func _clean_model_reply(text: String) -> String:
+	var cleaned := text.strip_edges()
+	if cleaned.contains("<think"):
+		var end_idx := cleaned.find("</think>")
+		if end_idx >= 0:
+			cleaned = cleaned.substr(end_idx + "</think>".length()).strip_edges()
+		else:
+			cleaned = cleaned.replace("<think>", "").strip_edges()
+	if cleaned.length() > 600:
+		var cut := cleaned.substr(0, 600)
+		var last_space := cut.rfind(" ")
+		if last_space > 400:
+			cut = cut.substr(0, last_space)
+		cleaned = cut.strip_edges() + "..."
+	return cleaned
+
+func _exit_tree() -> void:
+	if _generating and _chat != null and _chat.has_method("stop_generation"):
+		_chat.stop_generation()
+	_generating = false
+
 func close_conversation() -> void:
+	_cancel_generation()
 	if not _is_open:
 		return
 	_is_open = false

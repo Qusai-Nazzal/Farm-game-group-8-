@@ -8,6 +8,7 @@ signal user_closed_dialogue
 @onready var _input_line: LineEdit = %InputLine
 @onready var _send_button: Button = %SendButton
 @onready var _close_button: Button = %CloseButton
+@onready var _thinking_label: Label = %ThinkingLabel
 
 func _ready() -> void:
 	visible = false
@@ -22,6 +23,10 @@ func _ready() -> void:
 		var callable := Callable(self, "_on_message_appended")
 		if not service.is_connected("message_appended", callable):
 			service.connect("message_appended", callable)
+	if service != null and service.has_signal("generation_state_changed"):
+		var gen_callable := Callable(self, "_on_generation_state_changed")
+		if not service.is_connected("generation_state_changed", gen_callable):
+			service.connect("generation_state_changed", gen_callable)
 
 func open_dialogue() -> void:
 	visible = true
@@ -29,6 +34,8 @@ func open_dialogue() -> void:
 		_input_line.grab_focus()
 
 func close_dialogue() -> void:
+	if _thinking_label != null:
+		_thinking_label.visible = false
 	if _input_line != null:
 		if _input_line.has_focus():
 			_input_line.release_focus()
@@ -46,6 +53,10 @@ func append_message(role: String, text: String) -> void:
 
 func _on_message_appended(role: String, text: String) -> void:
 	append_message(role, text)
+
+func _on_generation_state_changed(busy: bool) -> void:
+	if _thinking_label != null:
+		_thinking_label.visible = busy
 
 func _on_send_pressed() -> void:
 	_handle_submit()

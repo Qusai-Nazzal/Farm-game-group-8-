@@ -73,6 +73,14 @@ size_flags_vertical = 3
 bbcode_enabled = true
 scroll_following = true
 
+[node name="ThinkingLabel" type="Label" parent="Root/Panel/Margin/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Oliver is thinking..."
+horizontal_alignment = 1
+
 [node name="InputRow" type="HBoxContainer" parent="Root/Panel/Margin/Body"]
 layout_mode = 2
 mouse_filter = 2
