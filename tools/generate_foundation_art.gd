@@ -535,7 +535,7 @@ func _path_tile() -> Image:
 	_speckle(im, Rect2i(0, 0, 16, 16), [C("#C7A15E"), C("#EAD39B"), C("#B98F4E")], 70, 300)
 	return im
 
-func _soil_tile(wet: bool) -> Image:
+func _soil_tile(wet: bool, variant: int = 0) -> Image:
 	var im := _img(16, 16)
 	var base := C("#654B2A") if wet else C("#8A5A33")
 	var dark := C("#46331C") if wet else C("#5F3D22")
@@ -544,7 +544,7 @@ func _soil_tile(wet: bool) -> Image:
 	for ry in [3, 7, 11]:
 		_rect(im, 0, ry, 16, 1, dark)
 		_rect(im, 0, ry + 1, 16, 1, lite)
-	_speckle(im, Rect2i(0, 0, 16, 16), [dark, lite], 26, 400 if wet else 401)
+	_speckle(im, Rect2i(0, 0, 16, 16), [dark, lite], 26, 400 + variant * 7 + (0 if wet else 100))
 	if wet:
 		_speckle(im, Rect2i(0, 0, 16, 16), [C("#7A8B99")], 8, 402)
 	return im
@@ -888,6 +888,178 @@ func _make_daypart_icons() -> void:
 	], {"K": ink, "Y": C("#E8D44D"), "W": C("#FFFDF5")}), "assets/ui/icons/daypart_night.png")
 	print("ART daypart icons done")
 
+func _blit(sheet: Image, tile: Image, col: int, row: int) -> void:
+	for y in 16:
+		for x in 16:
+			var c := tile.get_pixel(x, y)
+			if c.a > 0.0:
+				_px(sheet, col * 16 + x, row * 16 + y, c)
+
+func _untilled_tile(variant: int) -> Image:
+	var im := _img(16, 16)
+	_rect(im, 0, 0, 16, 16, C("#8A5A33") if variant == 0 else C("#7E5230"))
+	for ry in [4, 9, 14]:
+		_rect(im, 0, ry, 16, 1, C("#A9764A"))
+	_speckle(im, Rect2i(0, 0, 16, 16), [C("#744A28"), C("#9C6B40")], 30, 500 + variant)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 510 + variant
+	for i in 3:
+		var bx := rng.randi_range(1, 14)
+		_px(im, bx, 1, C("#6FBF4A"))
+		_px(im, bx, 0, C("#8FD45F"))
+	return im
+
+func _crop_tile(kind: String, stage: int) -> Image:
+	if stage == 0:
+		return _sprout_tile()
+	if stage == 1:
+		var im1 := _img(16, 16)
+		_blob(im1, 8, 12, 4, C("#3E7C2E"))
+		_blob(im1, 8, 11, 3, C("#57B25E"))
+		_px(im1, 6, 10, C("#A8DE7E"))
+		if kind == "carrot":
+			_rect(im1, 7, 13, 2, 3, C("#F08A24"))
+		elif kind == "turnip":
+			_blob(im1, 8, 13, 2, C("#FBF3E4"))
+		return im1
+	var im := _img(16, 16)
+	if kind == "tomato":
+		return _bush_tile(true)
+	_blob(im, 8, 10, 5, C("#2E5C22"))
+	_blob(im, 8, 9, 4, C("#3E7C2E"))
+	_speckle(im, Rect2i(3, 4, 10, 8), [C("#6FBF4A"), C("#8FD45F")], 12, 600)
+	if kind == "carrot":
+		_rect(im, 6, 12, 4, 2, C("#9E3829"))
+		_rect(im, 6, 14, 4, 1, C("#F08A24"))
+		_rect(im, 7, 15, 2, 1, C("#C96A14"))
+	elif kind == "turnip":
+		_blob(im, 8, 13, 3, C("#C95FA0"))
+		_blob(im, 8, 14, 2, C("#FBF3E4"))
+	return im
+
+func _pine_tile() -> Image:
+	var im := _img(16, 16)
+	_rect(im, 7, 13, 2, 3, C("#6E4520"))
+	for row in range(5):
+		var y0 := 2 + row * 3
+		var half := 2 + row * 2
+		_rect(im, 8 - half, y0, half * 2, 3, C("#2E5C22") if row % 2 == 0 else C("#3E7C2E"))
+		_rect(im, 8 - half, y0, half * 2, 1, C("#4E9434"))
+	return im
+
+func _round_tree_tile(fruit: bool) -> Image:
+	var im := _img(16, 16)
+	_rect(im, 7, 11, 2, 5, C("#6E4520"))
+	_blob(im, 8, 7, 6, C("#2E5C22"))
+	_blob(im, 8, 6, 5, C("#3E7C2E"))
+	_speckle(im, Rect2i(3, 2, 10, 8), [C("#6FBF4A"), C("#8FD45F")], 14, 650)
+	if fruit:
+		for fp in [Vector2i(5, 6), Vector2i(10, 5), Vector2i(8, 9)]:
+			_px(im, fp.x, fp.y, C("#D94F3D"))
+	return im
+
+func _fence_v_tile() -> Image:
+	var src := _fence_tile()
+	var im := _img(16, 16)
+	for y in 16:
+		for x in 16:
+			_px(im, y, x, src.get_pixel(x, y))
+	return im
+
+func _make_farm_tiles() -> void:
+	var sheet := _img(192, 176)
+	# dirt path variants (row 0, cols 0-1)
+	_blit(sheet, _path_tile(), 0, 0)
+	var dirt_b := _path_tile()
+	_speckle(dirt_b, Rect2i(0, 0, 16, 16), [C("#B98F4E")], 24, 302)
+	_blit(sheet, dirt_b, 1, 0)
+	# untilled soil beds (row 1), tilled dry (row 2), tilled wet (row 3)
+	_blit(sheet, _untilled_tile(0), 0, 1)
+	_blit(sheet, _untilled_tile(1), 1, 1)
+	_blit(sheet, _soil_tile(false, 0), 0, 2)
+	_blit(sheet, _soil_tile(false, 1), 1, 2)
+	_blit(sheet, _soil_tile(true, 0), 0, 3)
+	_blit(sheet, _soil_tile(true, 1), 1, 3)
+	# grass variants (cols 2-3, rows 0-1)
+	_blit(sheet, _grass_tile(0), 2, 0)
+	_blit(sheet, _grass_tile(1), 3, 0)
+	_blit(sheet, _grass_tile(2), 2, 1)
+	_blit(sheet, _grass_tile(3), 3, 1)
+	# crops: carrot (4,0)(5,0)(6,0), turnip (5,1)(6,1), tomato (4,3)(5,3)(6,3)
+	_blit(sheet, _crop_tile("carrot", 0), 4, 0)
+	_blit(sheet, _crop_tile("carrot", 1), 5, 0)
+	_blit(sheet, _crop_tile("carrot", 2), 6, 0)
+	_blit(sheet, _crop_tile("turnip", 0), 5, 1)
+	_blit(sheet, _crop_tile("turnip", 2), 6, 1)
+	_blit(sheet, _crop_tile("tomato", 0), 4, 3)
+	_blit(sheet, _crop_tile("tomato", 1), 5, 3)
+	_blit(sheet, _crop_tile("tomato", 2), 6, 3)
+	# house kit: roof variants (7,0)(8,0), door (9,0), walls (7,1), window wall (8,1), foundation (9,1)
+	var roof := _roof_tile()
+	_blit(sheet, roof, 7, 0)
+	_blit(sheet, roof, 8, 0)
+	_blit(sheet, _door_tile(), 9, 0)
+	_blit(sheet, _wall_tile(), 7, 1)
+	var win_wall := _wall_tile()
+	_rect(win_wall, 4, 4, 8, 7, C("#2E1B0E"))
+	_rect(win_wall, 5, 5, 6, 5, C("#FFD76A"))
+	_rect(win_wall, 7, 5, 1, 5, C("#2E1B0E"))
+	_rect(win_wall, 5, 7, 6, 1, C("#2E1B0E"))
+	_blit(sheet, win_wall, 8, 1)
+	var found := _img(16, 16)
+	_rect(found, 0, 0, 16, 16, C("#9AA3A8"))
+	_rect(found, 0, 0, 16, 2, C("#C9D2D8"))
+	_rect(found, 0, 7, 16, 1, C("#6E777D"))
+	_rect(found, 0, 15, 16, 1, C("#2E1B0E"))
+	_blit(sheet, found, 9, 1)
+	# decor slots (same coords as previous Kenney placements where kept)
+	_blit(sheet, _fence_tile(), 0, 6)
+	_blit(sheet, _fence_v_tile(), 1, 6)
+	_blit(sheet, _stones_tile(), 2, 10)
+	_blit(sheet, _bush_tile(false), 0, 10)
+	_blit(sheet, _pine_tile(), 6, 2)
+	_blit(sheet, _round_tree_tile(false), 6, 4)
+	_blit(sheet, _round_tree_tile(true), 6, 5)
+	_blit(sheet, _bush_tile(true), 6, 3)
+	var flower_bush := _bush_tile(false)
+	_speckle(flower_bush, Rect2i(2, 3, 12, 8), [C("#FFFFFF"), C("#FF9EBB"), C("#FFC93C")], 10, 660)
+	_blit(sheet, flower_bush, 8, 5)
+	var boulder := _img(16, 16)
+	_blob(boulder, 8, 10, 6, C("#6E777D"))
+	_blob(boulder, 8, 9, 5, C("#9AA3A8"))
+	_speckle(boulder, Rect2i(4, 5, 8, 6), [C("#C9D2D8")], 8, 661)
+	_speckle(boulder, Rect2i(7, 6, 9, 8), [C("#57B25E")], 5, 662)
+	_blit(sheet, boulder, 8, 6)
+	var stump := _img(16, 16)
+	_rect(stump, 4, 8, 8, 8, C("#8A5A33"))
+	_rect(stump, 4, 8, 2, 8, C("#B0814E"))
+	_rect(stump, 4, 15, 8, 1, C("#2E1B0E"))
+	_blob(stump, 8, 8, 4, C("#C99B66"))
+	_px(stump, 8, 8, C("#8A5A33"))
+	_blit(sheet, stump, 7, 6)
+	_blit(sheet, _fence_tile(), 11, 6)
+	var tuft := _img(16, 16)
+	for bx in [3, 6, 9, 12]:
+		_rect(tuft, bx, 10, 1, 6, C("#4E9434"))
+		_rect(tuft, bx, 9, 1, 2, C("#8FD45F"))
+	_blit(sheet, tuft, 4, 4)
+	var flowers := _img(16, 16)
+	for fp in [Vector2i(3, 6), Vector2i(8, 4), Vector2i(12, 8), Vector2i(6, 11)]:
+		_px(flowers, fp.x, fp.y + 2, C("#3E7C2E"))
+		_px(flowers, fp.x, fp.y + 1, C("#3E7C2E"))
+		_px(flowers, fp.x, fp.y, C("#FF9EBB"))
+		_px(flowers, fp.x - 1, fp.y, C("#FFFFFF"))
+		_px(flowers, fp.x + 1, fp.y, C("#FFC93C"))
+	_blit(sheet, flowers, 5, 4)
+	var shrooms := _img(16, 16)
+	for mp in [Vector2i(4, 11), Vector2i(10, 9)]:
+		_rect(shrooms, mp.x, mp.y + 2, 2, 3, C("#FBF3E4"))
+		_blob(shrooms, mp.x + 1, mp.y + 1, 2, C("#D94F3D"))
+		_px(shrooms, mp.x + 1, mp.y, C("#FFFFFF"))
+	_blit(sheet, shrooms, 4, 5)
+	_blit(sheet, _fence_tile(), 10, 6)
+	_save(sheet, "assets/sprites/environment/farm_tiles.png")
+
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
 	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
@@ -902,5 +1074,6 @@ func _init() -> void:
 	_make_env()
 	_make_menu_art()
 	_make_daypart_icons()
+	_make_farm_tiles()
 	print("ART-GENERATION-DONE")
 	quit()
