@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://scenes/npc/FarmerOliver.tscn" id="16_oliver"]
 [ext_resource type="Script" path="res://scripts/ai/oliver_service.gd" id="17_olsvc"]
 [ext_resource type="PackedScene" path="res://scenes/ui/DialoguePanel.tscn" id="18_dlgp"]
+[ext_resource type="Resource" path="res://resources/ai/farmer_oliver_prompt.tres" id="19_oprompt"]
 
 [node name="Farm" type="Node2D" unique_id=1535862818]
 
@@ -85,6 +86,7 @@ position = Vector2(140, 296)
 
 [node name="OliverService" type="Node" parent="."]
 script = ExtResource("17_olsvc")
+prompt_resource = ExtResource("19_oprompt")
 
 [node name="DialoguePanel" parent="OliverService" instance=ExtResource("18_dlgp")]
 

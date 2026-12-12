@@ -69,6 +69,30 @@ Godot 4.8, headless editor/game runs:
 - Cancellation: stop requested mid-stream terminated promptly; dialogue
   reopened and generated normally afterwards
 
+## Personality and context (Slice 6.5)
+
+- The canonical system prompt lives in
+  `resources/ai/farmer_oliver_prompt.tres` (`OliverPrompt` resource:
+  system prompt + fallback lines); `oliver_service.gd` falls back to
+  built-in defaults if the resource is missing/empty. Edit the `.tres`
+  to tune Oliver's voice without code changes.
+- Every model request is preceded by a bounded `[Game context]` block
+  built read-only from authoritative state: day/time, shared money,
+  objective progress, today's harvests/sales, farm counts
+  (tilled/planted/ripe/thirsty), shop prices for tradable items, crop
+  facts (seed item, seed price, watered days to ripen, yield sell price),
+  and the requesting player's inventory summary. Prices and growth times
+  come from `ItemDatabase`/`CropDefinition` at runtime — never hardcoded
+  in prompts — so answers stay correct if balance data changes.
+- Replies are cleaned (speaker-prefix and `<think>` stripping, blank-line
+  collapse, ~600-char cap) and exact repeats of the previous Oliver line
+  are replaced with the canned responder. The canned backend mirrors the
+  same grounded facts (prices, growth days, potato refusal, inventory,
+  day) so fallback answers stay consistent with the model path.
+- History is bounded by NobodyWho's context shifting at `n_ctx` 2048
+  (system prompt and recent turns retained). No embeddings/RAG and no
+  persistent relationship memory yet (planned for Slice 6.6).
+
 ## Removing the integration
 
 Delete `addons/nobodywho/` and revert `oliver_service.gd` to the Slice 6.2

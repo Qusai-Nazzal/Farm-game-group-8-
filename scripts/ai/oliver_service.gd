@@ -20,6 +20,8 @@ const GENERATION_TIMEOUT_SECONDS := 20.0
 const SYSTEM_PROMPT := "You are Farmer Oliver, a friendly retired farmer mentor in a cozy farming game. Answer in 1-3 short warm sentences. Only use facts from the supplied game context; never invent prices, items, weather, crops, or events. If you are unsure, say so kindly."
 const CLIENT_ONLY_LINE := "Oliver is listening on the host's farm for now — full conversations arrive in a later update."
 
+@export var prompt_resource: OliverPrompt
+
 var _active_peer_id: int = 0
 var _is_open: bool = false
 var _greeted: bool = false
@@ -103,7 +105,7 @@ func _start_model_load() -> void:
 func _load_model_async() -> void:
 	var chat = await NobodyWhoChat.create(MODEL_PATH, {
 		"n_ctx": 2048,
-		"system_prompt": SYSTEM_PROMPT,
+		"system_prompt": _system_prompt_text(),
 		"template_variables": {"enable_thinking": false},
 		"sampler": NobodyWhoSamplerPresets.temperature(0.3),
 	})
@@ -147,7 +149,7 @@ func _finish_generation(request_id: int, text: String) -> void:
 		_generation_timer.stop()
 	generation_state_changed.emit(false)
 	var cleaned := _clean_model_reply(text)
-	if cleaned.is_empty():
+	if cleaned.is_empty() or cleaned == _previous_oliver_text():
 		cleaned = _respond(_pending_player_text)
 	_append_message("oliver", cleaned)
 
@@ -187,6 +189,21 @@ func _build_model_prompt(player_text: String) -> String:
 		lines.append("Today so far: %d harvests, %dg sales income" % [int(ctx["daily_harvests"]), int(ctx["daily_sales"])])
 	if ctx.has("farm_tilled"):
 		lines.append("Farm: %d tilled plots, %d planted, %d ripe, %d thirsty" % [int(ctx["farm_tilled"]), int(ctx["farm_planted"]), int(ctx["farm_mature"]), int(ctx["farm_unwatered"])])
+	if ctx.has("prices"):
+		var price_parts: Array[String] = []
+		for item_id in (ctx["prices"] as Dictionary).keys():
+			var p: Dictionary = ctx["prices"][item_id]
+			var buy_txt := str(int(p["buy"])) + "g" if int(p["buy"]) >= 0 else "not sold"
+			var sell_txt := str(int(p["sell"])) + "g" if int(p["sell"]) >= 0 else "can't be sold"
+			price_parts.append("%s: buy %s, sell %s" % [str(p["name"]), buy_txt, sell_txt])
+		if not price_parts.is_empty():
+			lines.append("Shop prices — " + "; ".join(price_parts))
+	if ctx.has("crops"):
+		var crop_parts: Array[String] = []
+		for c in ctx["crops"]:
+			crop_parts.append("%s (from %s seeds, %d watered days to ripen)" % [str(c["yield_name"]), str(c["seed_name"]), int(c["growth_days"])])
+		if not crop_parts.is_empty():
+			lines.append("Crops on this farm: " + "; ".join(crop_parts))
 	if ctx.has("inventory_summary"):
 		lines.append("Player inventory: %s" % str(ctx["inventory_summary"]))
 	lines.append("[/Game context]")
@@ -200,6 +217,12 @@ func _clean_model_reply(text: String) -> String:
 			cleaned = cleaned.substr(end_idx + "</think>".length()).strip_edges()
 		else:
 			cleaned = cleaned.replace("<think>", "").strip_edges()
+	for prefix in ["Oliver: ", "Farmer Oliver: "]:
+		if cleaned.begins_with(prefix):
+			cleaned = cleaned.substr(prefix.length()).strip_edges()
+			break
+	while cleaned.contains("\n\n\n"):
+		cleaned = cleaned.replace("\n\n\n", "\n\n")
 	if cleaned.length() > 600:
 		var cut := cleaned.substr(0, 600)
 		var last_space := cut.rfind(" ")
@@ -280,6 +303,12 @@ func _respond(text: String) -> String:
 		if ctx.has("objective_text"):
 			return "Here's how you're doing: %s. One harvest at a time, that's the way." % str(ctx["objective_text"])
 		return "No objective on my mind right now, friend."
+	if lower.contains("potato"):
+		return "No potatoes on this farm, friend — carrots, turnips and tomatoes are what grows here."
+	if lower.contains("how much") or lower.contains("cost") or lower.contains("price"):
+		return _price_reply(lower, ctx)
+	if lower.contains("how many days") or lower.contains("grow"):
+		return _growth_reply(lower, ctx)
 	if lower.contains("water"):
 		return "Water your planted crops each day and they'll grow on the overnight change. Right now %d of your crops are thirsty." % int(ctx.get("farm_unwatered", 0))
 	if lower.contains("plant") or lower.contains("seed") or lower.contains("sow") or lower.contains("grow"):
@@ -301,6 +330,67 @@ func _respond(text: String) -> String:
 			"Keep a few seeds in your pocket so a sunny morning never goes to waste.",
 		]
 		return tips[_turn_index % tips.size()]
+	return _fallback_line()
+
+func _price_reply(lower: String, ctx: Dictionary) -> String:
+	var prices: Dictionary = ctx.get("prices", {})
+	if lower.contains("turnip"):
+		return _single_price_line(prices, "turnip_seed")
+	if lower.contains("tomato"):
+		return _single_price_line(prices, "tomato_seed")
+	if lower.contains("carrot"):
+		return _single_price_line(prices, "carrot_seed")
+	var parts: Array[String] = []
+	for item_id in ["carrot_seed", "turnip_seed", "tomato_seed"]:
+		if prices.has(item_id):
+			var p: Dictionary = prices[item_id]
+			parts.append("%s %dg" % [str(p.get("name", item_id)), int(p.get("buy", -1))])
+	if not parts.is_empty():
+		return "Shop prices: %s." % "; ".join(parts)
+	return "Visit the shop with B and you'll see the prices posted there, friend."
+
+func _single_price_line(prices: Dictionary, item_id: String) -> String:
+	if not prices.has(item_id):
+		return "That isn't sold at the shop, friend."
+	var p: Dictionary = prices[item_id]
+	var item_name := str(p.get("name", item_id))
+	var buy := int(p.get("buy", -1))
+	var sell := int(p.get("sell", -1))
+	if buy < 0 and sell < 0:
+		return "%s aren't traded at the shop, friend." % item_name
+	if buy >= 0 and sell >= 0:
+		return "%s cost %dg at the shop and sell for %dg." % [item_name, buy, sell]
+	if buy >= 0:
+		return "%s cost %dg at the shop." % [item_name, buy]
+	return "%s sell for %dg." % [item_name, sell]
+
+func _growth_reply(lower: String, ctx: Dictionary) -> String:
+	var crops: Array = ctx.get("crops", [])
+	for c in crops:
+		var cd: Dictionary = c
+		if lower.contains(str(cd.get("name", "")).to_lower()) or lower.contains(str(cd.get("yield_name", "")).to_lower()) or lower.contains(str(cd.get("seed_name", "")).to_lower()):
+			return "%s take %d watered days to ripen, friend." % [str(cd.get("name", "Crops")), int(cd.get("growth_days", 0))]
+	if not crops.is_empty():
+		var parts: Array[String] = []
+		for c2 in crops:
+			parts.append("%s: %d days" % [str(c2.get("name", "Crop")), int(c2.get("growth_days", 0))])
+		return "Ripening takes a little patience: %s, watered each day." % "; ".join(parts)
+	return "Crops ripen after a few watered days — keep them watered and check back."
+
+func _previous_oliver_text() -> String:
+	for i in range(_history.size() - 1, -1, -1):
+		if str(_history[i].get("role", "")) == "oliver":
+			return str(_history[i].get("text", ""))
+	return ""
+
+func _system_prompt_text() -> String:
+	if prompt_resource != null and not prompt_resource.system_prompt.strip_edges().is_empty():
+		return prompt_resource.system_prompt
+	return SYSTEM_PROMPT
+
+func _fallback_line() -> String:
+	if prompt_resource != null and not prompt_resource.fallback_lines.is_empty():
+		return prompt_resource.fallback_lines[_turn_index % prompt_resource.fallback_lines.size()]
 	var fallbacks := [
 		"Ha! Can't say I know much about that, but I do know my turnips. Ask me about crops, water, or the shop.",
 		"Well now, that's a bit beyond this old farmer. How are your fields coming along?",
@@ -373,6 +463,39 @@ func _build_context(peer_id: int) -> Dictionary:
 				summary_parts.append("%s ×%d" % [display, qty])
 			ctx["seed_count"] = seed_count
 			ctx["inventory_summary"] = ", ".join(summary_parts) if not summary_parts.is_empty() else "nothing much"
+	var database = null
+	if requester != null:
+		var req_inv := requester.get_node_or_null("PlayerInventory")
+		if req_inv != null:
+			database = req_inv.get("database")
+	if database == null and grid != null:
+		database = grid.get("database")
+	if database != null:
+		var prices: Dictionary = {}
+		for item in database.items:
+			if item == null:
+				continue
+			if item.buy_price >= 0 or item.sell_price >= 0:
+				prices[str(item.id)] = {"name": item.display_name, "buy": item.buy_price, "sell": item.sell_price}
+		if not prices.is_empty():
+			ctx["prices"] = prices
+		var crops: Array = []
+		for crop in database.crops:
+			if crop == null:
+				continue
+			var seed_def = database.get_item(crop.seed_item_id)
+			var yield_def = database.get_item(crop.yield_item_id)
+			crops.append({
+				"name": crop.display_name if crop.display_name != "" else str(crop.crop_id),
+				"seed_name": seed_def.display_name if seed_def != null else str(crop.seed_item_id),
+				"seed_buy": seed_def.buy_price if seed_def != null else -1,
+				"yield_name": yield_def.display_name if yield_def != null else str(crop.yield_item_id),
+				"yield_sell": yield_def.sell_price if yield_def != null else -1,
+				"growth_days": crop.growth_days,
+				"yield_count": crop.yield_count,
+			})
+		if not crops.is_empty():
+			ctx["crops"] = crops
 	return ctx
 
 func _resolve_player_by_peer(peer_id: int) -> Node:
