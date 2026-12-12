@@ -50,9 +50,15 @@ whenever the model is loading, unavailable, cancelled, or timed out.
 - GPU uses Vulkan independently of the game's Compatibility (OpenGL)
   renderer; CPU fallback is automatic when Vulkan is unavailable
   (`use_gpu: false` forces CPU-only).
-- Multiplayer: inference is **not** run on clients and there are no dialogue
-  RPCs in this slice — clients keep the Slice 6.2 host-only canned line.
-  Host-routed inference is planned for Slice 6.7.
+- Multiplayer (Slice 6.7): inference is **host-only** and clients never load
+  the model. Client dialogue routes to the host over targeted RPCs
+  (`request_open_dialogue` / `request_submit_dialogue` /
+  `request_close_dialogue`, sender-derived identity, session-token,
+  spawn/range/facing, length and rate guards); the host runs one shared
+  `NobodyWhoModel` with a separate `NobodyWhoChat` per peer, serializes
+  generation (busy line instead of queueing), and replies privately with
+  the complete buffered reply. Single-player and host-local paths are
+  unchanged.
 
 ## Measured on the development laptop (2026-12-12)
 
@@ -119,9 +125,10 @@ restore, applied when that player spawns (and again at initial-sync bundle
 build, whose `memory` field delivers it to the joining client). All memory
 payloads are validated (schema, numeric bounds, allowlisted topics,
 bounded list sizes) before mutation, and roll back with the rest of the
-save. Until Slice 6.7 routes client dialogue through the host, client-side
-memory updates are local/ephemeral by design; the host's saved client
-record is authoritative once 6.7 lands.
+save. Since Slice 6.7 each submitted client message updates the host's
+client-slot record before inference runs, so the host's saved client
+record is authoritative and is delivered to joining clients through the
+initial-sync bundle.
 
 ## Removing the integration
 

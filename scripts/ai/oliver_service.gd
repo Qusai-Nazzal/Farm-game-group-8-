@@ -5,9 +5,9 @@ extends Node
 ## loading, unavailable, cancelled, or timed out. The public API
 ## (start/submit/close, message_appended + generation_state_changed
 ## signals) is the stable seam for the future NobodyWho streaming and
-## Slice 6.7 host-routed multiplayer inference. In multiplayer, only
-## single-player and the host-local conversation run inference; clients
-## receive an explicit host-only notice until Slice 6.7.
+## Slice 6.7 host-routed multiplayer inference: clients never load the
+## model; their dialogue is routed to the host, which runs inference on
+## a per-peer chat sharing one NobodyWhoModel and replies privately.
 
 signal conversation_opened(peer_id: int)
 signal message_appended(role: String, text: String)
@@ -22,6 +22,10 @@ const MODEL_PATH := "hf://NobodyWho/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q4_K_M.
 const GENERATION_TIMEOUT_SECONDS := 20.0
 const SYSTEM_PROMPT := "You are Farmer Oliver, a friendly retired farmer mentor in a cozy farming game. Answer in 1-3 short warm sentences. Only use facts from the supplied game context; never invent prices, items, weather, crops, or events. If you are unsure, say so kindly. The context may include a Relationship memory line summarizing real saved facts (how often you have spoken, when you met, when you last spoke, recent topics). Use it naturally and sparingly; never invent specific past words or events beyond those facts."
 const CLIENT_ONLY_LINE := "Oliver is listening on the host's farm for now — full conversations arrive in a later update."
+const BUSY_LINE := "Hold on, friend — Oliver's still mulling over that last one. Give him a moment."
+const UNAVAILABLE_LINE := "Oliver can't talk right now, friend. Step a little closer and try again."
+const MAX_MESSAGE_CHARS := 500
+const SUBMIT_RATE_LIMIT_MSEC := 400
 
 @export var prompt_resource: OliverPrompt
 
@@ -30,14 +34,14 @@ var _is_open: bool = false
 var _greeted: bool = false
 var _turn_index: int = 0
 var _history: Array[Dictionary] = []
-var _chat: Variant = null
+var _model: Variant = null
 var _model_loading: bool = false
 var _model_ready: bool = false
 var _model_failed: bool = false
-var _generating: bool = false
-var _generation_id: int = 0
-var _generation_timer: Timer
-var _pending_player_text: String = ""
+var _remote_sessions: Dictionary = {}
+var _active_generation_peer: int = 0
+var _client_request_id: int = 0
+var _client_pending_request_id: int = 0
 var _memories: Dictionary = {}
 var _memory_at_open: Dictionary = {}
 
@@ -54,6 +58,8 @@ func _ready() -> void:
 		var callable := Callable(self, "_on_talk_requested")
 		if not oliver.is_connected("talk_requested", callable):
 			oliver.connect("talk_requested", callable)
+	if not multiplayer.peer_disconnected.is_connected(_on_peer_disconnected_cleanup):
+		multiplayer.peer_disconnected.connect(_on_peer_disconnected_cleanup)
 
 func _process(_delta: float) -> void:
 	if not _is_open:
@@ -72,6 +78,17 @@ func start_conversation(peer_id: int) -> bool:
 		return false
 	_active_peer_id = peer_id
 	_is_open = true
+	if _game_mode() == 2:
+		# Client: the host owns the conversation (memory, greeting and
+		# inference); request the greeting and show the thinking label
+		# until _receive_dialogue_opened arrives.
+		_set_local_input_enabled(false)
+		conversation_opened.emit(peer_id)
+		if _panel != null:
+			_panel.open_dialogue()
+		generation_state_changed.emit(true)
+		rpc_id(1, "request_open_dialogue", _session_token())
+		return true
 	# A successfully opened conversation counts exactly once (guarded by
 	# _is_open above); topic/day updates happen per submitted message.
 	var slot := _slot_for_peer(peer_id)
@@ -97,11 +114,18 @@ func submit_message(text: String) -> void:
 	if trimmed.is_empty():
 		return
 	_append_message("player", trimmed)
-	_update_memory_topics(trimmed)
+	if _game_mode() != 2:
+		_update_memory_topics(trimmed)
 	if _game_mode() == 2:
-		_append_message("oliver", CLIENT_ONLY_LINE)
-	elif _model_ready and _chat != null and not _generating:
-		_start_generation(trimmed)
+		if _client_pending_request_id != 0:
+			_append_message("oliver", BUSY_LINE)
+			return
+		_client_request_id += 1
+		_client_pending_request_id = _client_request_id
+		generation_state_changed.emit(true)
+		rpc_id(1, "request_submit_dialogue", trimmed, _client_request_id, _session_token())
+	elif _model_ready and _active_generation_peer == 0:
+		_start_generation_for_peer(1, trimmed)
 	else:
 		if not _model_failed and not _model_loading:
 			_start_model_load()
@@ -111,86 +135,171 @@ func submit_message(text: String) -> void:
 func _start_model_load() -> void:
 	if _model_loading or _model_ready or _model_failed:
 		return
-	if not ClassDB.class_exists("NobodyWhoChat"):
+	if not ClassDB.class_exists("NobodyWhoChat") or not ClassDB.class_exists("NobodyWhoModel"):
 		_model_failed = true
 		return
 	_model_loading = true
 	_load_model_async()
 
 func _load_model_async() -> void:
-	var chat = await NobodyWhoChat.create(MODEL_PATH, {
+	var model = await NobodyWhoModel.create(MODEL_PATH, {})
+	_model_loading = false
+	if model == null:
+		_model_failed = true
+		return
+	_model = model
+	_model_ready = true
+
+func _session_for_peer(peer_id: int) -> Dictionary:
+	if not _remote_sessions.has(peer_id):
+		_remote_sessions[peer_id] = {"chat": null, "generating": false, "request_id": 0, "client_request_id": 0, "pending_text": "", "last_reply": "", "greeting": "", "open": false, "last_submit_msec": 0, "last_open_msec": 0, "open_snapshot": {}, "timer": null}
+	return _remote_sessions[peer_id]
+
+func _get_session(peer_id: int) -> Dictionary:
+	return _remote_sessions.get(peer_id, {})
+
+func _ensure_chat_async(peer_id: int) -> Variant:
+	var session := _session_for_peer(peer_id)
+	if session.get("chat") != null:
+		return session["chat"]
+	if not _model_ready or _model == null:
+		return null
+	var chat = await NobodyWhoChat.create(_model, {
 		"n_ctx": 2048,
 		"system_prompt": _system_prompt_text(),
 		"template_variables": {"enable_thinking": false},
 		"sampler": NobodyWhoSamplerPresets.temperature(0.3),
 	})
-	_model_loading = false
-	if chat == null:
-		_model_failed = true
-		return
-	_chat = chat
-	_model_ready = true
+	session["chat"] = chat
+	return chat
 
 func _start_generation(player_text: String) -> void:
-	_generation_id += 1
-	var request_id := _generation_id
-	_generating = true
-	_pending_player_text = player_text
-	generation_state_changed.emit(true)
-	if _generation_timer == null:
-		_generation_timer = Timer.new()
-		_generation_timer.one_shot = true
-		_generation_timer.timeout.connect(_on_generation_timeout)
-		add_child(_generation_timer)
-	_generation_timer.start(GENERATION_TIMEOUT_SECONDS)
-	var prompt := _build_model_prompt(player_text)
-	_generate_async(prompt, player_text, request_id)
+	_start_generation_for_peer(1, player_text)
 
-func _generate_async(prompt: String, player_text: String, request_id: int) -> void:
-	var stream = await _chat.ask(prompt)
+func _start_generation_for_peer(peer_id: int, player_text: String) -> void:
+	var session := _session_for_peer(peer_id)
+	session["request_id"] = int(session.get("request_id", 0)) + 1
+	var request_id := int(session["request_id"])
+	session["generating"] = true
+	session["pending_text"] = player_text
+	_active_generation_peer = peer_id
+	if peer_id == 1:
+		generation_state_changed.emit(true)
+	var timer: Timer = session.get("timer")
+	if timer == null:
+		timer = Timer.new()
+		timer.one_shot = true
+		timer.timeout.connect(_on_generation_timeout_for_peer.bind(peer_id))
+		add_child(timer)
+		session["timer"] = timer
+	timer.start(GENERATION_TIMEOUT_SECONDS)
+	var prompt := _build_model_prompt_for_peer(player_text, peer_id)
+	_generate_async_for_peer(peer_id, prompt, player_text, request_id)
+
+func _generate_async_for_peer(peer_id: int, prompt: String, player_text: String, request_id: int) -> void:
+	var chat = await _ensure_chat_async(peer_id)
+	if chat == null:
+		_finish_generation_for_peer(peer_id, request_id, _respond_for_peer(player_text, peer_id))
+		return
+	var stream = await chat.ask(prompt)
 	if stream == null:
-		_finish_generation(request_id, _respond(player_text))
+		_finish_generation_for_peer(peer_id, request_id, _respond_for_peer(player_text, peer_id))
 		return
 	var full: String = await stream.completed()
-	if request_id != _generation_id or not _is_open:
+	if not _is_current_request(peer_id, request_id):
 		return
-	_finish_generation(request_id, full)
+	_finish_generation_for_peer(peer_id, request_id, full)
+
+func _is_current_request(peer_id: int, request_id: int) -> bool:
+	var session := _get_session(peer_id)
+	if session.is_empty() or int(session.get("request_id", -1)) != request_id:
+		return false
+	if peer_id == 1:
+		return _is_open
+	return true
 
 func _finish_generation(request_id: int, text: String) -> void:
-	if request_id != _generation_id:
+	_finish_generation_for_peer(1, request_id, text)
+
+func _finish_generation_for_peer(peer_id: int, request_id: int, text: String) -> void:
+	var session := _session_for_peer(peer_id)
+	if int(session.get("request_id", -1)) != request_id:
 		return
-	_generating = false
-	if _generation_timer != null:
-		_generation_timer.stop()
-	generation_state_changed.emit(false)
+	session["generating"] = false
+	var timer: Timer = session.get("timer")
+	if timer != null:
+		timer.stop()
+	if _active_generation_peer == peer_id:
+		_active_generation_peer = 0
+	if peer_id == 1:
+		generation_state_changed.emit(false)
 	var cleaned := _clean_model_reply(text)
-	if cleaned.is_empty() or cleaned == _previous_oliver_text():
-		cleaned = _respond(_pending_player_text)
-	_append_message("oliver", cleaned)
+	var prev := _previous_oliver_text() if peer_id == 1 else str(session.get("last_reply", ""))
+	if cleaned.is_empty() or cleaned == prev:
+		cleaned = _respond_for_peer(str(session.get("pending_text", "")), peer_id)
+	_deliver_response(peer_id, cleaned)
+
+func _deliver_response(peer_id: int, text: String) -> void:
+	var session := _session_for_peer(peer_id)
+	session["last_reply"] = text
+	if peer_id == 1:
+		if _is_open:
+			_append_message("oliver", text)
+	else:
+		rpc_id(peer_id, "_receive_dialogue_response", int(session.get("client_request_id", 0)), text)
 
 func _cancel_generation() -> void:
-	if not _generating:
+	if _game_mode() == 2:
+		_client_pending_request_id = 0
+		generation_state_changed.emit(false)
 		return
-	_generation_id += 1
-	_generating = false
-	if _generation_timer != null:
-		_generation_timer.stop()
-	if _chat != null and _chat.has_method("stop_generation"):
-		_chat.stop_generation()
-	generation_state_changed.emit(false)
+	_cancel_generation_for_peer(1)
+
+func _cancel_generation_for_peer(peer_id: int) -> void:
+	var session := _get_session(peer_id)
+	if session.is_empty() or not bool(session.get("generating", false)):
+		return
+	session["request_id"] = int(session.get("request_id", 0)) + 1
+	session["generating"] = false
+	var timer: Timer = session.get("timer")
+	if timer != null:
+		timer.stop()
+	var chat = session.get("chat")
+	if chat != null and chat.has_method("stop_generation"):
+		chat.stop_generation()
+	if _active_generation_peer == peer_id:
+		_active_generation_peer = 0
+	if peer_id == 1:
+		generation_state_changed.emit(false)
 
 func _on_generation_timeout() -> void:
-	if not _generating:
-		return
-	_generation_id += 1
-	_generating = false
-	if _chat != null and _chat.has_method("stop_generation"):
-		_chat.stop_generation()
-	generation_state_changed.emit(false)
-	_append_message("oliver", _respond(_pending_player_text))
+	_on_generation_timeout_for_peer(1)
 
-func _build_model_prompt(player_text: String) -> String:
-	var ctx := _build_context(_active_peer_id)
+func _on_generation_timeout_for_peer(peer_id: int) -> void:
+	var session := _get_session(peer_id)
+	if session.is_empty() or not bool(session.get("generating", false)):
+		return
+	session["request_id"] = int(session.get("request_id", 0)) + 1
+	session["generating"] = false
+	var chat = session.get("chat")
+	if chat != null and chat.has_method("stop_generation"):
+		chat.stop_generation()
+	if _active_generation_peer == peer_id:
+		_active_generation_peer = 0
+	var cleaned := _respond_for_peer(str(session.get("pending_text", "")), peer_id)
+	if peer_id == 1:
+		generation_state_changed.emit(false)
+		if _is_open:
+			_append_message("oliver", cleaned)
+		session["last_reply"] = cleaned
+	else:
+		_deliver_response(peer_id, cleaned)
+
+func _build_model_prompt_for_peer(player_text: String, peer_id: int) -> String:
+	return _build_model_prompt(player_text, peer_id)
+
+func _build_model_prompt(player_text: String, peer_id: int = -1) -> String:
+	var ctx := _build_context(_active_peer_id if peer_id < 0 else peer_id)
 	var lines: Array[String] = ["[Game context — use only these facts]"]
 	if ctx.has("day"):
 		lines.append("Day: %d" % int(ctx["day"]))
@@ -264,15 +373,27 @@ func _clean_model_reply(text: String) -> String:
 	return cleaned
 
 func _exit_tree() -> void:
-	if _generating and _chat != null and _chat.has_method("stop_generation"):
-		_chat.stop_generation()
-	_generating = false
+	for peer_id in _remote_sessions.keys():
+		var session: Dictionary = _remote_sessions[peer_id]
+		var chat = session.get("chat")
+		if chat != null and chat.has_method("stop_generation"):
+			chat.stop_generation()
+		var timer: Timer = session.get("timer")
+		if timer != null:
+			timer.stop()
+	_remote_sessions.clear()
+	_active_generation_peer = 0
+	_client_pending_request_id = 0
 
 func close_conversation() -> void:
 	_cancel_generation()
 	if not _is_open:
 		return
 	_is_open = false
+	if _game_mode() == 2:
+		_client_pending_request_id = 0
+		generation_state_changed.emit(false)
+		rpc_id(1, "request_close_dialogue", _session_token())
 	if _panel != null:
 		_panel.close_dialogue()
 	_set_local_input_enabled(true)
@@ -383,7 +504,10 @@ func _today() -> int:
 	return int(day_cycle.call("get_day"))
 
 func _update_memory_topics(text: String) -> void:
-	var record := _record_for_slot(_slot_for_peer(_active_peer_id))
+	_update_memory_topics_for_peer(text, _active_peer_id)
+
+func _update_memory_topics_for_peer(text: String, peer_id: int) -> void:
+	var record := _record_for_slot(_slot_for_peer(peer_id))
 	var today := _today()
 	if today > 0:
 		record["last_conversation_day"] = today
@@ -464,7 +588,10 @@ func _append_message(role: String, text: String) -> void:
 func _greeting_text() -> String:
 	if _game_mode() == 2:
 		return CLIENT_ONLY_LINE
-	var ctx := _build_context(_active_peer_id)
+	return _greeting_text_for_peer(_active_peer_id)
+
+func _greeting_text_for_peer(peer_id: int) -> String:
+	var ctx := _build_context(peer_id)
 	var day_text := ""
 	if ctx.has("day"):
 		day_text = " Day %d, eh?" % int(ctx["day"])
@@ -476,10 +603,13 @@ func _greeting_text() -> String:
 		return "Well hello again, friend! Good to see you back.%s" % day_text
 	return "Well hello there, friend! Name's Oliver — been farming this valley a good spell.%s Fine weather for growing, eh?" % day_text
 
-func _respond(text: String) -> String:
-	if _game_mode() == 2:
+func _respond_for_peer(text: String, peer_id: int) -> String:
+	return _respond(text, peer_id)
+
+func _respond(text: String, peer_id: int = -1) -> String:
+	if _game_mode() == 2 and peer_id < 0:
 		return CLIENT_ONLY_LINE
-	var ctx := _build_context(_active_peer_id)
+	var ctx := _build_context(_active_peer_id if peer_id < 0 else peer_id)
 	var lower := text.to_lower()
 	if lower.contains("hello") or lower.begins_with("hi") or lower.begins_with("hey"):
 		return "Hello hello! Good to see a friendly face out in the fields."
@@ -586,6 +716,166 @@ func _fallback_line() -> String:
 	]
 	return fallbacks[_turn_index % fallbacks.size()]
 
+func _session_token() -> int:
+	var game_manager := _game_manager_node()
+	return int(game_manager.get("session_token")) if game_manager != null else 0
+
+func _is_valid_remote_dialogue_peer(sender: int, token: int) -> bool:
+	if sender <= 1:
+		return false
+	if token == 0 or token != _session_token():
+		return false
+	return _resolve_player_by_peer(sender) != null
+
+func _oliver_node() -> Node2D:
+	var farm := get_parent()
+	return farm.get_node_or_null("FarmerOliver") as Node2D if farm != null else null
+
+func _player_near_oliver(player: Node) -> bool:
+	var oliver := _oliver_node()
+	if oliver == null or player == null or not (player is Node2D):
+		return false
+	return oliver.global_position.distance_to((player as Node2D).global_position) <= BREAK_RANGE
+
+func _player_facing_oliver(player: Node) -> bool:
+	var oliver := _oliver_node()
+	if oliver == null or player == null or not (player is Node2D):
+		return false
+	if not player.has_method("get_facing"):
+		return true
+	var facing := StringName(player.call("get_facing"))
+	var dir := Vector2.DOWN
+	match facing:
+		&"up":
+			dir = Vector2.UP
+		&"left":
+			dir = Vector2.LEFT
+		&"right":
+			dir = Vector2.RIGHT
+	var to_oliver := (oliver.global_position - (player as Node2D).global_position).normalized()
+	return dir.dot(to_oliver) > 0.25
+
+@rpc("any_peer", "call_remote")
+func request_open_dialogue(token: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 1:
+		return
+	var session := _session_for_peer(sender)
+	var now := Time.get_ticks_msec()
+	if int(session.get("last_open_msec", 0)) > 0 and now - int(session.get("last_open_msec", 0)) < 1000:
+		if bool(session.get("open", false)) and str(session.get("greeting", "")) != "":
+			rpc_id(sender, "_receive_dialogue_opened", str(session["greeting"]))
+		return
+	session["last_open_msec"] = now
+	if not _is_valid_remote_dialogue_peer(sender, token):
+		rpc_id(sender, "_receive_dialogue_opened", UNAVAILABLE_LINE)
+		return
+	var player := _resolve_player_by_peer(sender)
+	if not _player_near_oliver(player) or not _player_facing_oliver(player):
+		rpc_id(sender, "_receive_dialogue_opened", UNAVAILABLE_LINE)
+		return
+	if bool(session.get("open", false)) and str(session.get("greeting", "")) != "":
+		rpc_id(sender, "_receive_dialogue_opened", str(session["greeting"]))
+		return
+	var slot := _slot_for_peer(sender)
+	session["open_snapshot"] = (_record_for_slot(slot) as Dictionary).duplicate(true)
+	var record := _record_for_slot(slot)
+	record["conversation_count"] = int(record.get("conversation_count", 0)) + 1
+	var today := _today()
+	if int(record.get("first_met_day", 0)) == 0 and today > 0:
+		record["first_met_day"] = today
+	session["open"] = true
+	var greeting := _greeting_text_for_peer(sender)
+	session["greeting"] = greeting
+	session["last_reply"] = greeting
+	rpc_id(sender, "_receive_dialogue_opened", greeting)
+
+@rpc("any_peer", "call_remote")
+func request_submit_dialogue(text: String, client_request_id: int, token: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 1 or client_request_id <= 0:
+		return
+	var session := _session_for_peer(sender)
+	session["client_request_id"] = client_request_id
+	if not _is_valid_remote_dialogue_peer(sender, token) or not bool(session.get("open", false)):
+		_deliver_response(sender, UNAVAILABLE_LINE)
+		return
+	if not _player_near_oliver(_resolve_player_by_peer(sender)):
+		_deliver_response(sender, UNAVAILABLE_LINE)
+		return
+	var trimmed := text.strip_edges()
+	if trimmed.is_empty():
+		return
+	if trimmed.length() > MAX_MESSAGE_CHARS:
+		trimmed = trimmed.substr(0, MAX_MESSAGE_CHARS)
+	var now := Time.get_ticks_msec()
+	if now - int(session.get("last_submit_msec", 0)) < SUBMIT_RATE_LIMIT_MSEC:
+		_deliver_response(sender, BUSY_LINE)
+		return
+	session["last_submit_msec"] = now
+	if bool(session.get("generating", false)) or _active_generation_peer != 0:
+		_deliver_response(sender, BUSY_LINE)
+		return
+	_update_memory_topics_for_peer(trimmed, sender)
+	if _model_ready:
+		_start_generation_for_peer(sender, trimmed)
+	else:
+		if not _model_failed and not _model_loading:
+			_start_model_load()
+		_deliver_response(sender, _respond_for_peer(trimmed, sender))
+
+@rpc("any_peer", "call_remote")
+func request_close_dialogue(token: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not _is_valid_remote_dialogue_peer(sender, token):
+		return
+	var session := _get_session(sender)
+	if session.is_empty():
+		return
+	_cancel_generation_for_peer(sender)
+	session["open"] = false
+	session["greeting"] = ""
+	session["open_snapshot"] = {}
+
+@rpc("authority", "call_remote")
+func _receive_dialogue_opened(greeting: String) -> void:
+	if multiplayer.is_server():
+		return
+	if not _is_open:
+		return
+	generation_state_changed.emit(false)
+	_append_message("oliver", greeting)
+
+@rpc("authority", "call_remote")
+func _receive_dialogue_response(request_id: int, text: String) -> void:
+	if multiplayer.is_server():
+		return
+	if not _is_open:
+		return
+	if request_id != _client_pending_request_id:
+		return
+	_client_pending_request_id = 0
+	generation_state_changed.emit(false)
+	_append_message("oliver", text)
+
+func _on_peer_disconnected_cleanup(peer_id: int) -> void:
+	if peer_id == 1:
+		return
+	_cancel_generation_for_peer(peer_id)
+	var session := _get_session(peer_id)
+	if not session.is_empty():
+		var timer: Timer = session.get("timer")
+		if timer != null:
+			timer.stop()
+			timer.queue_free()
+	_remote_sessions.erase(peer_id)
+
 func _build_context(peer_id: int) -> Dictionary:
 	var ctx: Dictionary = {}
 	var farm := get_parent()
@@ -684,7 +974,13 @@ func _build_context(peer_id: int) -> Dictionary:
 			})
 		if not crops.is_empty():
 			ctx["crops"] = crops
-	var rel_source: Dictionary = _memory_at_open if _is_open and not _memory_at_open.is_empty() else _record_for_slot(_slot_for_peer(peer_id))
+	var rel_source: Dictionary = _record_for_slot(_slot_for_peer(peer_id))
+	if peer_id == 1 and _is_open and not _memory_at_open.is_empty():
+		rel_source = _memory_at_open
+	elif peer_id != 1:
+		var remote_session := _get_session(peer_id)
+		if not remote_session.is_empty() and remote_session.get("open_snapshot") is Dictionary and not (remote_session["open_snapshot"] as Dictionary).is_empty():
+			rel_source = remote_session["open_snapshot"]
 	var count_before := int(rel_source.get("conversation_count", 0))
 	ctx["relationship"] = {
 		"conversations_before": count_before,
