@@ -23,6 +23,7 @@ var _rows_database: ItemDatabase
 var _rows_built := false
 var _pending_shop_item: StringName = &""
 var _pending_shop_is_buy: bool = true
+var _pending_shop_quantity: int = 1
 
 @onready var _money_value: Label = %MoneyValue
 @onready var _rows_container: HBoxContainer = %RowsContainer
@@ -109,14 +110,16 @@ func _on_buy_pressed(item_id: StringName) -> void:
 	if manager == null or inventory == null:
 		_set_feedback("Shop unavailable")
 		return
+	var quantity := _row_quantity(item_id, true)
 	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
 		_pending_shop_item = item_id
 		_pending_shop_is_buy = true
-		manager.rpc_id(1, "request_buy", item_id, 1)
+		_pending_shop_quantity = quantity
+		manager.rpc_id(1, "request_buy", item_id, quantity)
 		_set_feedback("Processing...")
 		return
-	var result := manager.buy_item(inventory, item_id, 1)
-	_set_feedback_for_result(true, result, item_id)
+	var result := manager.buy_item(inventory, item_id, quantity)
+	_set_feedback_for_result(true, result, item_id, quantity)
 	refresh_shop()
 
 func _on_sell_pressed(item_id: StringName) -> void:
@@ -125,15 +128,58 @@ func _on_sell_pressed(item_id: StringName) -> void:
 	if manager == null or inventory == null:
 		_set_feedback("Shop unavailable")
 		return
+	var quantity := _row_quantity(item_id, false)
 	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
 		_pending_shop_item = item_id
 		_pending_shop_is_buy = false
-		manager.rpc_id(1, "request_sell", item_id, 1)
+		_pending_shop_quantity = quantity
+		manager.rpc_id(1, "request_sell", item_id, quantity)
 		_set_feedback("Processing...")
 		return
-	var result := manager.sell_item(inventory, item_id, 1)
-	_set_feedback_for_result(false, result, item_id)
+	var result := manager.sell_item(inventory, item_id, quantity)
+	_set_feedback_for_result(false, result, item_id, quantity)
 	refresh_shop()
+
+func _row_data_for(item_id: StringName, is_buy: bool) -> Dictionary:
+	var rows: Array = _buy_rows if is_buy else _sell_rows
+	for row_data in rows:
+		if StringName(row_data.get("item_id", &"")) == item_id:
+			return row_data
+	return {}
+
+func _row_quantity(item_id: StringName, is_buy: bool) -> int:
+	var row_data := _row_data_for(item_id, is_buy)
+	if row_data.is_empty():
+		return 1
+	return clampi(int(row_data.get("quantity", 1)), 1, 999)
+
+func _on_quantity_changed(item_id: StringName, is_buy: bool, delta: int) -> void:
+	var row_data := _row_data_for(item_id, is_buy)
+	if row_data.is_empty():
+		return
+	row_data["quantity"] = clampi(int(row_data.get("quantity", 1)) + delta, 1, 999)
+	refresh_shop()
+
+## Largest quantity the UI should offer right now: buys clamp by both
+## inventory capacity and funds; sells clamp by owned count. The host
+## revalidates everything authoritatively on the transaction itself.
+func _max_quantity(definition: ItemDefinition, is_buy: bool, inventory: PlayerInventory, owned: int) -> int:
+	if definition == null or inventory == null:
+		return 0
+	if not is_buy:
+		return owned
+	if definition.buy_price < 0:
+		return 0
+	var capacity := 0
+	if inventory.has_method("capacity_for"):
+		capacity = int(inventory.call("capacity_for", definition.id))
+	if definition.buy_price > 0:
+		var econ := _get_economy()
+		var money := 0
+		if econ != null and econ.has_method("get_money"):
+			money = int(econ.call("get_money"))
+		capacity = mini(capacity, money / definition.buy_price)
+	return capacity
 
 func _ensure_rows_built(database: ItemDatabase) -> void:
 	if database == null or _rows_container == null:
@@ -222,8 +268,36 @@ func _add_row(definition: ItemDefinition, is_buy: bool) -> void:
 	detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(detail_label)
 
+	var qty_row := HBoxContainer.new()
+	qty_row.add_theme_constant_override("separation", 4)
+	qty_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	qty_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(qty_row)
+
+	var minus_button := Button.new()
+	minus_button.text = "-"
+	minus_button.custom_minimum_size = Vector2(26, 24)
+	minus_button.focus_mode = Control.FOCUS_ALL
+	minus_button.pressed.connect(_on_quantity_changed.bind(definition.id, is_buy, -1))
+	qty_row.add_child(minus_button)
+
+	var quantity_label := Label.new()
+	quantity_label.text = "1"
+	quantity_label.custom_minimum_size = Vector2(36, 24)
+	quantity_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quantity_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	quantity_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qty_row.add_child(quantity_label)
+
+	var plus_button := Button.new()
+	plus_button.text = "+"
+	plus_button.custom_minimum_size = Vector2(26, 24)
+	plus_button.focus_mode = Control.FOCUS_ALL
+	plus_button.pressed.connect(_on_quantity_changed.bind(definition.id, is_buy, 1))
+	qty_row.add_child(plus_button)
+
 	var button := Button.new()
-	button.text = "Buy 1" if is_buy else "Sell 1"
+	button.text = "Buy" if is_buy else "Sell"
 	button.custom_minimum_size = Vector2(0, 26)
 	button.focus_mode = Control.FOCUS_ALL
 	body.add_child(button)
@@ -237,6 +311,10 @@ func _add_row(definition: ItemDefinition, is_buy: bool) -> void:
 		"slot": slot,
 		"detail_label": detail_label,
 		"button": button,
+		"quantity": 1,
+		"quantity_label": quantity_label,
+		"minus_button": minus_button,
+		"plus_button": plus_button,
 	}
 	if is_buy:
 		_buy_rows.append(row_data)
@@ -272,8 +350,24 @@ func _refresh_rows(rows: Array[Dictionary], inventory: PlayerInventory, database
 			elif not is_buy and owned <= 0:
 				tint = Color(0.55, 0.48, 0.38)
 			detail_label.add_theme_color_override("font_color", tint)
+		var max_quantity := _max_quantity(definition, is_buy, inventory, owned)
+		var quantity := clampi(int(row_data.get("quantity", 1)), 1, maxi(1, max_quantity))
+		row_data["quantity"] = quantity
+		var quantity_label: Label = row_data.get("quantity_label")
+		if quantity_label != null:
+			quantity_label.text = str(quantity)
+		var minus_button: Button = row_data.get("minus_button")
+		if minus_button != null:
+			minus_button.disabled = definition == null or max_quantity <= 0 or quantity <= 1
+		var plus_button: Button = row_data.get("plus_button")
+		if plus_button != null:
+			plus_button.disabled = definition == null or max_quantity <= 0 or quantity >= max_quantity
+		if is_buy and max_quantity <= 0 and detail_label != null:
+			detail_label.add_theme_color_override("font_color", Color(0.72, 0.31, 0.18))
 		if button != null:
-			button.disabled = definition == null or price < 0
+			button.disabled = definition == null or price < 0 or max_quantity <= 0
+			if definition != null and price >= 0:
+				button.text = ("Buy %d • %dg" % [quantity, price * quantity]) if is_buy else ("Sell %d • +%dg" % [quantity, price * quantity])
 
 func _refresh_money_label(economy: EconomyManager = null) -> void:
 	if _money_value == null:
@@ -288,7 +382,7 @@ func _set_feedback(text: String) -> void:
 	if _feedback_label != null:
 		_feedback_label.text = text
 
-func _set_feedback_for_result(is_buy: bool, result: int, item_id: StringName) -> void:
+func _set_feedback_for_result(is_buy: bool, result: int, item_id: StringName, quantity: int = 1) -> void:
 	var database := _get_database(_get_inventory())
 	var definition: ItemDefinition = database.get_item(item_id) if database != null else null
 	var display_name := str(item_id)
@@ -297,10 +391,10 @@ func _set_feedback_for_result(is_buy: bool, result: int, item_id: StringName) ->
 
 	if result == FarmingManager.Result.OK:
 		if is_buy:
-			_set_feedback("Bought %s" % display_name)
+			_set_feedback("Bought %d × %s" % [quantity, display_name])
 		else:
 			var price: int = definition.sell_price if definition != null else 0
-			_set_feedback("Sold %s +%dg" % [display_name, price])
+			_set_feedback("Sold %d × %s +%dg" % [quantity, display_name, price * quantity])
 	elif result == FarmingManager.Result.INSUFFICIENT_FUNDS:
 		_set_feedback("Not enough money")
 	elif result == FarmingManager.Result.INVENTORY_FULL:
@@ -362,13 +456,13 @@ func _on_money_changed(_new_amount: int) -> void:
 
 func _on_farming_action_completed(action: StringName, _cell: Vector2i) -> void:
 	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT and (action == &"buy" or action == &"sell") and _pending_shop_item != &"":
-		_set_feedback_for_result(_pending_shop_is_buy, FarmingManager.Result.OK, _pending_shop_item)
+		_set_feedback_for_result(_pending_shop_is_buy, FarmingManager.Result.OK, _pending_shop_item, _pending_shop_quantity)
 		_pending_shop_item = &""
 	refresh_shop()
 
 func _on_farming_action_failed(action: StringName, _cell: Vector2i, reason: int) -> void:
 	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT and (action == &"buy" or action == &"sell") and _pending_shop_item != &"":
-		_set_feedback_for_result(_pending_shop_is_buy, reason, _pending_shop_item)
+		_set_feedback_for_result(_pending_shop_is_buy, reason, _pending_shop_item, _pending_shop_quantity)
 		_pending_shop_item = &""
 	refresh_shop()
 

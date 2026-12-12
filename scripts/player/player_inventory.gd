@@ -156,6 +156,24 @@ func move_slot(from_index: int, to_index: int) -> bool:
 	_emit_inventory_changed()
 	return true
 
+## How many more of item_id would fit right now: remaining space in
+## matching stacks plus max_stack per empty slot. Mirrors add_item's
+## fill order (existing stacks first, then empty slots).
+func capacity_for(item_id: StringName) -> int:
+	_ensure_slots()
+	var max_stack := _get_max_stack(item_id)
+	if max_stack <= 0:
+		return 0
+	var capacity := 0
+	for slot in _slots:
+		var slot_item := StringName(slot.get("item_id", &""))
+		var slot_quantity := int(slot.get("quantity", 0))
+		if slot_item == item_id and slot_quantity > 0:
+			capacity += maxi(0, max_stack - slot_quantity)
+		elif slot_quantity <= 0:
+			capacity += max_stack
+	return capacity
+
 func get_count(item_id: StringName) -> int:
 	_ensure_slots()
 	var total := 0

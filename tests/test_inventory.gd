@@ -214,6 +214,34 @@ func _init() -> void:
 	_check(_changed_count == 0, "rejected moves emit no inventory_changed")
 	mv.free()
 
+	# --- capacity_for: shop/transaction capacity accounting ---
+	var cap_inv := _make_inventory(database)
+	cap_inv.clear()
+	_check(cap_inv.capacity_for(&"carrot") == 240, "empty inventory fits 12x20 carrots")
+	cap_inv.add_item(&"hoe", 1)
+	cap_inv.add_item(&"watering_can", 1)
+	cap_inv.add_item(&"carrot_seed", 5)
+	_check(cap_inv.capacity_for(&"carrot") == 180, "three occupied slots leave 9 empty for carrots")
+	_check(cap_inv.capacity_for(&"carrot_seed") == 195, "seed capacity counts partial stack space (15) + 9 empty")
+	cap_inv.add_item(&"carrot", 25)
+	_check(cap_inv.capacity_for(&"carrot") == 155, "capacity drops by exactly the 25 added (180-25)")
+	_check(cap_inv.capacity_for(&"does_not_exist") == 0, "unknown item capacity is 0")
+	cap_inv.free()
+
+	var full := _setup_inventory(database, {
+		0: {"item_id": "carrot", "quantity": 20}, 1: {"item_id": "carrot", "quantity": 20},
+		2: {"item_id": "carrot", "quantity": 20}, 3: {"item_id": "carrot", "quantity": 20},
+		4: {"item_id": "carrot", "quantity": 20}, 5: {"item_id": "carrot", "quantity": 20},
+		6: {"item_id": "carrot", "quantity": 20}, 7: {"item_id": "carrot", "quantity": 20},
+		8: {"item_id": "carrot", "quantity": 20}, 9: {"item_id": "carrot", "quantity": 20},
+		10: {"item_id": "carrot", "quantity": 20}, 11: {"item_id": "carrot", "quantity": 20},
+	})
+	_check(full.capacity_for(&"carrot") == 0, "completely full inventory has zero capacity")
+	_check(full.capacity_for(&"turnip_seed") == 0, "no empty slot means zero capacity for other items")
+	_check(not full.add_item(&"turnip_seed", 1) > 0, "add into full inventory adds nothing")
+	_check(full.get_count(&"carrot") == 240, "full inventory contents intact after rejected add")
+	full.free()
+
 	print("TEST-INVENTORY %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	inv.free()
 	inv2.free()
