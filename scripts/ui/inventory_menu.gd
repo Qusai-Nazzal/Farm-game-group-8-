@@ -16,6 +16,14 @@ var _bound_inventory: Node
 ## Slot picked up by the first click of a click-click move, -1 when idle.
 var _pending_move_from := -1
 
+## Keyboard focus frame over the slot grid (presentation-only state:
+## never sent over the network, selection itself stays authoritative).
+## Highlight priority per slot: pending-move (warm) > focus (cool) >
+## selected-slot theme beneath both.
+const FOCUS_MODULATE := Color(0.8, 1.45, 1.6)
+const PENDING_MODULATE := Color(1.35, 1.22, 0.8)
+var _focus_index := 0
+
 @onready var _slot_grid: GridContainer = %SlotGrid
 @onready var _selected_item_label: Label = %SelectedItemLabel
 @onready var _detail_panel: VBoxContainer = %DetailPanel
@@ -39,8 +47,16 @@ func open_panel() -> void:
 		return
 	_connect_inventory_signals()
 	_pending_move_from = -1
-	refresh_inventory()
+	# Keyboard focus starts on the authoritative selection each open.
+	var focus_inventory := _get_inventory()
+	var focus_count := maxi(1, _slots.size())
+	if focus_inventory != null:
+		focus_count = maxi(1, int(focus_inventory.get("slot_count")))
+		if focus_inventory.has_method("get_selected_slot_index"):
+			_focus_index = int(focus_inventory.call("get_selected_slot_index"))
+	_focus_index = clampi(_focus_index, 0, focus_count - 1)
 	visible = true
+	refresh_inventory()
 	if _panel != null:
 		_panel.modulate.a = 0.0
 		if _open_tween != null and _open_tween.is_valid():
@@ -98,13 +114,23 @@ func refresh_inventory() -> void:
 		_slots[index].call("set_slot", slot_snapshot, definition, index == selected_index, key_text)
 
 	# Pending click-click source stays highlighted until the move lands
-	# or is cancelled; every other slot renders unmodulated.
+	# or is cancelled; the keyboard focus frame is a distinct cool tint.
+	# Pending wins over focus when both sit on the same slot.
 	for index in _slots.size():
-		(_slots[index] as Control).modulate = Color(1.35, 1.22, 0.8) if index == _pending_move_from else Color.WHITE
+		var slot_control := _slots[index] as Control
+		if index == _pending_move_from:
+			slot_control.modulate = PENDING_MODULATE
+		elif visible and index == _focus_index:
+			slot_control.modulate = FOCUS_MODULATE
+		else:
+			slot_control.modulate = Color.WHITE
 
 	if _empty_label != null:
 		_empty_label.visible = inventory_is_empty and inventory != null
-	_update_footer(inventory, snapshot, selected_index, inventory_is_empty)
+	# The detail panel describes the focused slot while the menu is open
+	# (keyboard navigation accuracy); when closed it tracks selection.
+	var display_index := _focus_index if visible else selected_index
+	_update_footer(inventory, snapshot, display_index, inventory_is_empty)
 
 func _update_footer(inventory: Node, snapshot: Array, selected_index: int, inventory_is_empty: bool) -> void:
 	if _selected_item_label == null:
@@ -165,8 +191,30 @@ func _unhandled_input(event: InputEvent) -> void:
 			var action := StringName("select_hotbar_%d" % (hotbar_index + 1))
 			if event.is_action_pressed(action):
 				_request_selection(hotbar_index)
+				_focus_index = hotbar_index
+				refresh_inventory()
 				get_viewport().set_input_as_handled()
 				return
+		if event.is_action_pressed(&"ui_left"):
+			_move_focus(-1, 0)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"ui_right"):
+			_move_focus(1, 0)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"ui_up"):
+			_move_focus(0, -1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"ui_down"):
+			_move_focus(0, 1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"ui_accept"):
+			_activate_slot(_focus_index)
+			get_viewport().set_input_as_handled()
+			return
 	else:
 		if event.is_action_pressed(open_action):
 			open_panel()
@@ -178,6 +226,14 @@ func _on_slot_clicked(slot_index: int) -> void:
 	var inventory := _get_inventory()
 	if inventory != null and slot_index >= int(inventory.get("slot_count")):
 		return
+	_activate_slot(slot_index)
+
+## Shared click-click activation used by mouse clicks and keyboard
+## ui_accept: first activation picks up + selects, second on the source
+## cancels, second on a target moves/swaps/merges and selects the target.
+func _activate_slot(slot_index: int) -> void:
+	_focus_index = slot_index
+	var inventory := _get_inventory()
 	if _pending_move_from == slot_index:
 		# Second click on the picked-up slot cancels the pending move.
 		_pending_move_from = -1
@@ -196,6 +252,23 @@ func _on_slot_clicked(slot_index: int) -> void:
 	# the pre-8.3 click-to-select behavior); empty slots only select.
 	_pending_move_from = slot_index if _slot_is_populated(inventory, slot_index) else -1
 	_request_selection(slot_index)
+	refresh_inventory()
+
+## Directional focus movement clamped to the grid: no wraparound at any
+## boundary, and the frame can never land outside the slot count.
+func _move_focus(delta_col: int, delta_row: int) -> void:
+	var total: int = _slots.size()
+	if total <= 0:
+		return
+	var cols := 4
+	if _slot_grid != null and _slot_grid.columns > 0:
+		cols = _slot_grid.columns
+	var row := _focus_index / cols
+	var col := _focus_index % cols
+	var max_row := (total - 1) / cols
+	var new_col := clampi(col + delta_col, 0, cols - 1)
+	var new_row := clampi(row + delta_row, 0, max_row)
+	_focus_index = mini(new_row * cols + new_col, total - 1)
 	refresh_inventory()
 
 func _slot_is_populated(inventory: Node, slot_index: int) -> bool:
