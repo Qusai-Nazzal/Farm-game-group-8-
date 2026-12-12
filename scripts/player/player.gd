@@ -30,6 +30,15 @@ var _facing: StringName = &"down"
 var _inventory: PlayerInventory
 var _farming_manager: FarmingManager
 
+## Coop-client only: absolute slot of the most recent selection request
+## that the host has not yet confirmed with a snapshot. Lets rapid wheel
+## inputs advance from the last requested target instead of a stale
+## replica. Cleared on confirmation, on modal input-disable, and by
+## timeout; never used in single-player/host mode.
+const PENDING_SELECTION_TIMEOUT_MSEC := 1000
+var _pending_selection := -1
+var _pending_selection_msec := 0
+
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 
 func _enter_tree() -> void:
@@ -38,7 +47,7 @@ func _enter_tree() -> void:
 	_setup_replication()
 
 func _ready() -> void:
-	_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+	_resolve_inventory()
 	if is_multiplayer_authority():
 		add_to_group(&"local_player")
 
@@ -127,8 +136,7 @@ func _read_movement_input() -> Vector2:
 ## never mutated locally — the host validates via request_select_slot and
 ## returns an authoritative snapshot.
 func request_select_slot(slot_index: int) -> bool:
-	if _inventory == null:
-		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+	_inventory = _resolve_inventory()
 	if _inventory == null:
 		return false
 	if slot_index < 0 or slot_index >= _inventory.slot_count:
@@ -138,25 +146,46 @@ func request_select_slot(slot_index: int) -> bool:
 		if manager == null:
 			return false
 		manager.rpc_id(1, "request_select_slot", slot_index)
+		_pending_selection = slot_index
+		_pending_selection_msec = Time.get_ticks_msec()
 		return true
 	return _inventory.select_slot(slot_index)
 
-func _cycle_hotbar(direction: int) -> void:
+func _resolve_inventory() -> PlayerInventory:
 	if _inventory == null:
 		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+		if _inventory != null and not _inventory.selected_slot_changed.is_connected(_on_selection_confirmed):
+			_inventory.selected_slot_changed.connect(_on_selection_confirmed)
+	return _inventory
+
+func _on_selection_confirmed(_slot_index: int) -> void:
+	# Any selection change observed on this inventory is authoritative
+	# (local in SP/host, host snapshot on a coop client): a pending
+	# client prediction is now confirmed or superseded.
+	_pending_selection = -1
+
+func _cycle_hotbar(direction: int) -> void:
+	_inventory = _resolve_inventory()
 	if _inventory == null or _inventory.hotbar_slot_count <= 0:
 		return
 	if _game_mode() == 2:
-		# Compute the target from the replica without mutating it; the host
-		# applies and confirms it via snapshot.
-		var next_index := wrapi(_inventory.get_selected_slot_index() + signi(direction), 0, _inventory.hotbar_slot_count)
+		# Base the target on the last requested slot when a prediction is
+		# still fresh, so rapid wheel inputs advance predictably instead
+		# of re-reading the stale replica. The host remains authoritative:
+		# it applies each absolute request in order and confirms with a
+		# snapshot, which clears the prediction.
+		var base := _inventory.get_selected_slot_index()
+		if _pending_selection >= 0 and Time.get_ticks_msec() - _pending_selection_msec <= PENDING_SELECTION_TIMEOUT_MSEC:
+			base = _pending_selection
+		else:
+			_pending_selection = -1
+		var next_index := wrapi(base + signi(direction), 0, _inventory.hotbar_slot_count)
 		request_select_slot(next_index)
 	else:
 		_inventory.cycle_selected_hotbar_slot(direction)
 
 func _try_select_hotbar(event: InputEvent) -> bool:
-	if _inventory == null:
-		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+	_inventory = _resolve_inventory()
 	if _inventory == null:
 		return false
 	for hotbar_index in 4:
@@ -217,6 +246,10 @@ func get_facing() -> StringName:
 
 func set_input_enabled(enabled: bool) -> void:
 	input_enabled = enabled
+	if not enabled:
+		# A modal is taking over input; drop any unconfirmed client
+		# selection prediction so no stale state survives the modal.
+		_pending_selection = -1
 
 func get_snapshot() -> Dictionary:
 	return {
