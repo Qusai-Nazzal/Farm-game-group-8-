@@ -72,7 +72,7 @@ func _ready() -> void:
 	_sync_objective_from_manager()
 
 func set_day(value: int) -> void:
-	_day_value.text = str(value)
+	_day_value.text = "Day %d" % value
 
 func set_time(value: String) -> void:
 	_time_value.text = value
@@ -471,7 +471,7 @@ func _sync_objective_from_manager() -> void:
 	if manager.has_method("get_reward_money"):
 		reward_money = int(manager.call("get_reward_money"))
 	if completed:
-		_objective_caption.text = "OBJECTIVE COMPLETE"
+		_objective_caption.text = "COMPLETE"
 		_objective_label.text = "%s +%dg" % [progress_text, reward_money]
 	else:
 		_objective_caption.text = "OBJECTIVE"
