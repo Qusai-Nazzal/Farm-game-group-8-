@@ -315,14 +315,17 @@ func request_harvest() -> void:
 func request_select_slot(slot_index: int) -> void:
 	if not multiplayer.is_server():
 		return
-	if not _ready_peers.has(multiplayer.get_remote_sender_id()):
+	var sender := multiplayer.get_remote_sender_id()
+	if not _ready_peers.has(sender):
 		return
-	var actor := _resolve_sender_player(multiplayer.get_remote_sender_id())
+	var actor := _resolve_sender_player(sender)
 	if actor == null:
 		return
 	var inventory := _resolve_inventory(actor, null)
-	if inventory != null:
-		inventory.select_slot(slot_index)
+	if inventory != null and inventory.select_slot(slot_index):
+		# Return the authoritative selection so the client replica converges
+		# on the host value instead of any local-only guess.
+		rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
 
 @rpc("any_peer", "call_remote")
 func request_buy(item_id: StringName, quantity: int) -> void:

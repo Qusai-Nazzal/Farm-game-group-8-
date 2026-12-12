@@ -205,6 +205,7 @@ mouse_filter = 2
 theme_type_variation = &"InventorySlot"
 script = ExtResource("4_4ed8p")
 slot_index = 0
+clickable = true
 
 [node name="HotbarSlot1" type="PanelContainer" parent="HUDRoot/HotbarPanel/HotbarMargin/HotbarRow" unique_id=1315705062 instance=ExtResource("3_ig75s")]
 unique_name_in_owner = true
@@ -214,6 +215,7 @@ mouse_filter = 2
 theme_type_variation = &"InventorySlot"
 script = ExtResource("4_4ed8p")
 slot_index = 1
+clickable = true
 
 [node name="HotbarSlot2" type="PanelContainer" parent="HUDRoot/HotbarPanel/HotbarMargin/HotbarRow" unique_id=1187322919 instance=ExtResource("3_ig75s")]
 unique_name_in_owner = true
@@ -223,6 +225,7 @@ mouse_filter = 2
 theme_type_variation = &"InventorySlot"
 script = ExtResource("4_4ed8p")
 slot_index = 2
+clickable = true
 
 [node name="HotbarSlot3" type="PanelContainer" parent="HUDRoot/HotbarPanel/HotbarMargin/HotbarRow" unique_id=911480474 instance=ExtResource("3_ig75s")]
 unique_name_in_owner = true
@@ -232,6 +235,7 @@ mouse_filter = 2
 theme_type_variation = &"InventorySlot"
 script = ExtResource("4_4ed8p")
 slot_index = 3
+clickable = true
 
 [node name="FeedbackPanel" type="VBoxContainer" parent="HUDRoot" unique_id=159184740]
 layout_mode = 0

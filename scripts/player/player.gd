@@ -20,6 +20,8 @@ enum Facing { DOWN, UP, LEFT, RIGHT }
 @export var move_right_action: StringName = &"move_right"
 @export var interact_action: StringName = &"interact"
 @export var use_tool_action: StringName = &"use_tool"
+@export var hotbar_cycle_next_action: StringName = &"hotbar_cycle_next"
+@export var hotbar_cycle_prev_action: StringName = &"hotbar_cycle_prev"
 
 @export_group("Farming Interaction")
 @export var farming_manager_path: NodePath = NodePath("../FarmingManager")
@@ -97,6 +99,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _try_select_hotbar(event):
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed(hotbar_cycle_next_action):
+		_cycle_hotbar(1)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(hotbar_cycle_prev_action):
+		_cycle_hotbar(-1)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(use_tool_action):
 		_use_selected_item_on_target()
 		get_viewport().set_input_as_handled()
@@ -111,6 +121,39 @@ func _unhandled_input(event: InputEvent) -> void:
 func _read_movement_input() -> Vector2:
 	return Input.get_vector(move_left_action, move_right_action, move_up_action, move_down_action)
 
+## Single selection entry point for gameplay input, HUD clicks, and the
+## inventory menu. In single-player/coop-host the local inventory is
+## authoritative and is mutated directly; in coop-client the replica is
+## never mutated locally — the host validates via request_select_slot and
+## returns an authoritative snapshot.
+func request_select_slot(slot_index: int) -> bool:
+	if _inventory == null:
+		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+	if _inventory == null:
+		return false
+	if slot_index < 0 or slot_index >= _inventory.slot_count:
+		return false
+	if _game_mode() == 2:
+		var manager := _get_farming_manager()
+		if manager == null:
+			return false
+		manager.rpc_id(1, "request_select_slot", slot_index)
+		return true
+	return _inventory.select_slot(slot_index)
+
+func _cycle_hotbar(direction: int) -> void:
+	if _inventory == null:
+		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
+	if _inventory == null or _inventory.hotbar_slot_count <= 0:
+		return
+	if _game_mode() == 2:
+		# Compute the target from the replica without mutating it; the host
+		# applies and confirms it via snapshot.
+		var next_index := wrapi(_inventory.get_selected_slot_index() + signi(direction), 0, _inventory.hotbar_slot_count)
+		request_select_slot(next_index)
+	else:
+		_inventory.cycle_selected_hotbar_slot(direction)
+
 func _try_select_hotbar(event: InputEvent) -> bool:
 	if _inventory == null:
 		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory
@@ -119,12 +162,7 @@ func _try_select_hotbar(event: InputEvent) -> bool:
 	for hotbar_index in 4:
 		var action := StringName("select_hotbar_%d" % (hotbar_index + 1))
 		if event.is_action_pressed(action):
-			var selected := _inventory.select_hotbar_slot(hotbar_index)
-			if selected and _game_mode() == 2:
-				var manager := _get_farming_manager()
-				if manager != null:
-					manager.rpc_id(1, "request_select_slot", hotbar_index)
-			return selected
+			return request_select_slot(hotbar_index)
 	return false
 
 func _use_selected_item_on_target() -> bool:

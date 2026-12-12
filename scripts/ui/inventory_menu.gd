@@ -152,26 +152,37 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_panel()
 			get_viewport().set_input_as_handled()
 			return
-		var inventory := _get_inventory()
-		if inventory != null and inventory.has_method("select_hotbar_slot"):
-			for hotbar_index in 4:
-				var action := StringName("select_hotbar_%d" % (hotbar_index + 1))
-				if event.is_action_pressed(action):
-					inventory.call("select_hotbar_slot", hotbar_index)
-					get_viewport().set_input_as_handled()
-					return
+		for hotbar_index in 4:
+			var action := StringName("select_hotbar_%d" % (hotbar_index + 1))
+			if event.is_action_pressed(action):
+				_request_selection(hotbar_index)
+				get_viewport().set_input_as_handled()
+				return
 	else:
 		if event.is_action_pressed(open_action):
 			open_panel()
 			get_viewport().set_input_as_handled()
 
 func _on_slot_clicked(slot_index: int) -> void:
-	if slot_index < 0 or slot_index >= 4:
+	if slot_index < 0:
 		return
 	var inventory := _get_inventory()
-	if inventory != null and inventory.has_method("select_hotbar_slot"):
-		inventory.call("select_hotbar_slot", slot_index)
-		refresh_inventory()
+	if inventory != null and slot_index >= int(inventory.get("slot_count")):
+		return
+	_request_selection(slot_index)
+	refresh_inventory()
+
+## Route selection through the local player's single entry point so a
+## multiplayer client never mutates its replica locally: the host applies
+## the selection and confirms it with an authoritative snapshot.
+func _request_selection(slot_index: int) -> void:
+	var player := GameManager.get_local_player()
+	if player != null and player.has_method("request_select_slot"):
+		player.call("request_select_slot", slot_index)
+		return
+	var inventory := _get_inventory()
+	if inventory != null and inventory.has_method("select_slot"):
+		inventory.call("select_slot", slot_index)
 
 func _connect_inventory_signals() -> void:
 	var inventory := _get_inventory()

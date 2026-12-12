@@ -532,6 +532,22 @@ func _find_hotbar_slots() -> void:
 	for child in row.get_children():
 		if child.has_method("set_slot"):
 			_hotbar_slots.append(child)
+			if child.has_signal("slot_clicked"):
+				var clicked := Callable(self, "_on_hotbar_slot_clicked")
+				if not child.is_connected("slot_clicked", clicked):
+					child.connect("slot_clicked", clicked)
+
+func _on_hotbar_slot_clicked(slot_index: int) -> void:
+	var player := GameManager.get_local_player()
+	if player != null and not bool(player.get("input_enabled")):
+		# A modal (inventory/shop/pause/dialogue/day summary) owns input.
+		return
+	if player != null and player.has_method("request_select_slot"):
+		player.call("request_select_slot", slot_index)
+		return
+	var inventory := _get_inventory()
+	if inventory != null and inventory.has_method("select_hotbar_slot"):
+		inventory.call("select_hotbar_slot", slot_index)
 
 func _get_inventory() -> Node:
 	var local_player := GameManager.get_local_player()
