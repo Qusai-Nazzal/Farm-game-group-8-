@@ -10,6 +10,7 @@ signal crafting_closed
 const SLOT_SCENE_PATH := "res://scenes/items/InventorySlot.tscn"
 
 @export var crafting_manager_path: NodePath = NodePath("../Farm/CraftingManager")
+@export var economy_path: NodePath = NodePath("../Farm/EconomyManager")
 @export var farming_manager_path: NodePath = NodePath("../Farm/FarmingManager")
 @export var inventory_path: NodePath = NodePath("../Farm/Player/PlayerInventory")
 @export var player_path: NodePath = NodePath("../Farm/Player")
@@ -24,9 +25,11 @@ var _rows: Array[Dictionary] = []
 var _rows_built := false
 var _rows_manager: Node = null
 var _pending_recipe: StringName = &""
+var _pending_upgrade: StringName = &""
 var _open_tween: Tween
 
 @onready var _rows_box: VBoxContainer = %RowsBox
+@onready var _upgrade_box: VBoxContainer = %UpgradeBox
 @onready var _feedback_label: Label = %FeedbackLabel
 @onready var _close_button: Button = %CloseButton
 @onready var _panel: PanelContainer = $Root/Panel
@@ -79,7 +82,91 @@ func close_panel(restore_player_input: bool = true) -> void:
 func is_open() -> bool:
 	return visible
 
+func _get_economy() -> EconomyManager:
+	return get_node_or_null(economy_path) as EconomyManager
+
+func _refresh_upgrade_row() -> void:
+	if _upgrade_box == null:
+		return
+	for child in _upgrade_box.get_children():
+		_upgrade_box.remove_child(child)
+		child.queue_free()
+	var manager := _get_crafting_manager()
+	var inventory := _get_inventory()
+	var offer: Dictionary = manager.call("get_upgrade_offer", inventory) if manager != null and inventory != null else {}
+	if offer.is_empty():
+		var hint := Label.new()
+		hint.text = "Select a hoe or watering can to upgrade it."
+		hint.theme_type_variation = &"Caption"
+		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_upgrade_box.add_child(hint)
+		return
+	var database := _get_database(inventory)
+	var base_id := StringName(offer["base_item_id"])
+	var next_id := StringName(offer["next_item_id"])
+	var cost: int = int(offer["cost"])
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	_upgrade_box.add_child(row)
+	var cur_slot := _make_slot(26)
+	var cur_def: ItemDefinition = database.get_item(base_id) if database != null else null
+	row.add_child(cur_slot)
+	cur_slot.call("set_slot", {"item_id": base_id, "quantity": 1}, cur_def, false, "")
+	var next_slot := _make_slot(26)
+	var next_def: ItemDefinition = database.get_item(next_id) if database != null else null
+	row.add_child(next_slot)
+	next_slot.call("set_slot", {"item_id": next_id, "quantity": 1}, next_def, false, "")
+	var names := Label.new()
+	var cur_name := cur_def.display_name if cur_def != null else str(base_id)
+	var next_name := next_def.display_name if next_def != null else str(next_id)
+	names.text = "%s → %s\nTier %d · %dg" % [cur_name, next_name, int(offer["next_tier"]), cost]
+	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(names)
+	var econ := _get_economy()
+	var money: int = int(econ.call("get_money")) if econ != null and econ.has_method("get_money") else 0
+	var button := Button.new()
+	button.text = "Upgrade"
+	button.custom_minimum_size = Vector2(76, 26)
+	button.focus_mode = Control.FOCUS_ALL
+	button.disabled = money < cost
+	button.pressed.connect(_on_upgrade_pressed.bind(base_id))
+	row.add_child(button)
+
+func _on_upgrade_pressed(base_item_id: StringName) -> void:
+	var manager := _get_crafting_manager()
+	var inventory := _get_inventory()
+	var economy := _get_economy()
+	if manager == null or inventory == null or economy == null:
+		_set_feedback("Upgrades unavailable")
+		return
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+		_pending_upgrade = base_item_id
+		manager.rpc_id(1, "request_upgrade", base_item_id)
+		_set_feedback("Processing...")
+		return
+	var result: int = int(manager.call("upgrade_item", inventory, economy, base_item_id))
+	_set_upgrade_feedback(result)
+	refresh_crafting()
+
+func _set_upgrade_feedback(result: int) -> void:
+	match result:
+		FarmingManager.Result.OK:
+			_set_feedback("Tool upgraded")
+		FarmingManager.Result.WRONG_TOOL:
+			_set_feedback("Select that tool first")
+		FarmingManager.Result.INSUFFICIENT_FUNDS:
+			_set_feedback("Not enough money")
+		FarmingManager.Result.INVENTORY_FULL:
+			_set_feedback("Inventory full")
+		FarmingManager.Result.MISSING_ITEM:
+			_set_feedback("Tool not in inventory")
+		_:
+			_set_feedback("Upgrade failed")
+
 func refresh_crafting() -> void:
+	_refresh_upgrade_row()
 	var manager := _get_crafting_manager()
 	var inventory := _get_inventory()
 	for row_data in _rows:
@@ -257,12 +344,18 @@ func _on_farming_action_completed(action: StringName, _cell: Vector2i) -> void:
 	if action == &"craft" and _pending_recipe != &"":
 		_set_feedback_for_result(_pending_recipe, FarmingManager.Result.OK)
 		_pending_recipe = &""
+	elif action == &"upgrade" and _pending_upgrade != &"":
+		_set_upgrade_feedback(FarmingManager.Result.OK)
+		_pending_upgrade = &""
 	refresh_crafting()
 
 func _on_farming_action_failed(action: StringName, _cell: Vector2i, reason: int) -> void:
 	if action == &"craft" and _pending_recipe != &"":
 		_set_feedback_for_result(_pending_recipe, reason)
 		_pending_recipe = &""
+	elif action == &"upgrade" and _pending_upgrade != &"":
+		_set_upgrade_feedback(reason)
+		_pending_upgrade = &""
 	refresh_crafting()
 
 func _close_other_menus() -> void:

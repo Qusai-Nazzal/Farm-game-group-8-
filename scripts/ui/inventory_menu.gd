@@ -162,7 +162,10 @@ func _update_footer(inventory: Node, snapshot: Array, selected_index: int, inven
 		display_text = str(definition.display_name)
 	_selected_item_label.text = display_text
 	if _detail_meta_label != null:
-		_detail_meta_label.text = "%s · ×%d" % [_category_text(definition), quantity]
+		if definition != null and definition.tier > 0:
+			_detail_meta_label.text = "%s · Tier %d · ×%d" % [_category_text(definition), definition.tier, quantity]
+		else:
+			_detail_meta_label.text = "%s · ×%d" % [_category_text(definition), quantity]
 	if _detail_desc_label != null:
 		_detail_desc_label.text = str(definition.description) if definition != null else ""
 

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/ui/icons/copper_hoe.png" id="1_icon"]
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"copper_hoe"
+display_name = "Copper Hoe"
+description = "A sturdy copper hoe. Tills a small area at once."
+icon = ExtResource("1_icon")
+category = 2
+tool_type = 1
+tier = 1

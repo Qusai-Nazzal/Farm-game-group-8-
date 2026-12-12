@@ -235,8 +235,14 @@ func apply_selected_item(actor: Node, cell: Vector2i, inventory: PlayerInventory
 		ItemDefinition.Category.TOOL:
 			match selected.tool_type:
 				ItemDefinition.ToolType.HOE:
+					# Tier comes from the SELECTED tool definition only:
+					# merely owning an upgraded hoe never boosts a basic one.
+					if selected.tier >= 1:
+						return _till_area(actor, cell, resolved_inventory, selected.tier)
 					return till_cell(actor, cell, resolved_inventory)
 				ItemDefinition.ToolType.WATERING_CAN:
+					if selected.tier >= 1:
+						return _water_area(actor, cell, resolved_inventory, selected.tier)
 					return water_cell(actor, cell, resolved_inventory)
 				ItemDefinition.ToolType.HAND:
 					return harvest_cell(actor, cell, resolved_inventory)
@@ -244,6 +250,57 @@ func apply_selected_item(actor: Node, cell: Vector2i, inventory: PlayerInventory
 					return _fail(ACTION_TILL, cell, Result.WRONG_TOOL)
 		_:
 			return _fail(ACTION_PLANT, cell, Result.WRONG_TOOL)
+
+## Tiered area till: primary cell goes through the fully-validated
+## single-cell path; secondary cells are best-effort per-cell (bounds,
+## soil terrain, tier-extended reach) via the grid's own validation.
+func _till_area(actor: Node, cell: Vector2i, inventory: PlayerInventory, tier: int) -> int:
+	var primary := till_cell(actor, cell, inventory)
+	if primary != Result.OK:
+		return primary
+	for extra in _tier_cells(actor, cell, tier).slice(1):
+		if _can_affect_secondary(actor, extra, tier):
+			_grid.till_cell(extra)
+	return Result.OK
+
+## Tiered area water, mirroring _till_area.
+func _water_area(actor: Node, cell: Vector2i, inventory: PlayerInventory, tier: int) -> int:
+	var primary := water_cell(actor, cell, inventory)
+	if primary != Result.OK:
+		return primary
+	for extra in _tier_cells(actor, cell, tier).slice(1):
+		if _can_affect_secondary(actor, extra, tier):
+			_grid.water_cell(extra)
+	return Result.OK
+
+## Tier 1: plus around the target (forward + perpendicular pair), which
+## matches the columnar production beds. Tier 2: full 3x3 around the
+## target. Primary cell first; invalid-effect cells are skipped by the
+## per-cell validation in the area actions.
+func _tier_cells(actor: Node, target: Vector2i, tier: int) -> Array[Vector2i]:
+	var dir_v := _get_facing_vector(actor)
+	var d := Vector2i(int(round(dir_v.x)), int(round(dir_v.y)))
+	var perp := Vector2i(-d.y, d.x)
+	var cells: Array[Vector2i] = [target, target + d, target + perp, target - perp]
+	if tier >= 2:
+		for a in [-1, 0, 1]:
+			for b in [-1, 0, 1]:
+				var c: Vector2i = target + perp * a + d * b
+				if not cells.has(c):
+					cells.append(c)
+	return cells
+
+func _can_affect_secondary(actor: Node, cell: Vector2i, tier: int) -> bool:
+	if not _grid.is_in_bounds(cell):
+		return false
+	if _grid.get_terrain(cell) != FarmGrid.Terrain.SOIL_BED:
+		return false
+	if not (actor is Node2D):
+		return false
+	# Tier reach extends modestly for secondary cells only (primary cell
+	# always uses the standard validation in till_cell/water_cell).
+	var reach := float(Constants.TILE_SIZE) * (1.75 + 0.75 * float(tier))
+	return (actor as Node2D).global_position.distance_to(_grid.cell_to_world(cell)) <= reach
 
 func buy_item(inventory: PlayerInventory, item_id: StringName, quantity: int = 1) -> int:
 	if inventory == null or _is_client_replica():

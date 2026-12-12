@@ -106,6 +106,101 @@ func request_craft(recipe_id: StringName) -> void:
 	else:
 		manager.rpc_id(sender, "_receive_action_failed", &"craft", FarmingManager.INVALID_CELL, result)
 
+## --- Tool upgrades (Phase 9.4) ---
+## Tier lives on ItemDefinition (static data): the selected tool's tier
+## drives area effects in FarmingManager. Upgrades exchange the selected
+## tool for the next tier item for shared money, atomically.
+
+const UPGRADE_COSTS := {1: 60, 2: 150}
+const UPGRADE_NEXT := {
+	&"hoe": &"copper_hoe",
+	&"copper_hoe": &"steel_hoe",
+	&"watering_can": &"copper_watering_can",
+	&"copper_watering_can": &"steel_watering_can",
+}
+
+func _database_for(inventory: PlayerInventory) -> ItemDatabase:
+	if database != null:
+		return database
+	if inventory != null:
+		return inventory.database
+	return null
+
+## Offer for the SELECTED tool, or {} when the selection is not an
+## upgradeable tool (or is already top tier).
+func get_upgrade_offer(inventory: PlayerInventory) -> Dictionary:
+	if inventory == null:
+		return {}
+	var base_id := inventory.get_selected_item_id()
+	if not UPGRADE_NEXT.has(base_id):
+		return {}
+	var db := _database_for(inventory)
+	if db == null:
+		return {}
+	var next_id: StringName = UPGRADE_NEXT[base_id]
+	var next_def := db.get_item(next_id)
+	if next_def == null or not UPGRADE_COSTS.has(next_def.tier):
+		return {}
+	return {
+		"base_item_id": base_id,
+		"next_item_id": next_id,
+		"next_tier": next_def.tier,
+		"cost": int(UPGRADE_COSTS[next_def.tier]),
+	}
+
+## Atomic upgrade: selected tool must match base_item_id (host copies
+## are authoritative in MP), money must cover the cost; any failure
+## restores both inventory and money snapshots exactly.
+func upgrade_item(inventory: PlayerInventory, economy: EconomyManager, base_item_id: StringName) -> int:
+	if inventory == null or economy == null or _is_client_replica():
+		return FarmingManager.Result.INVALID_ACTOR
+	if inventory.get_selected_item_id() != base_item_id:
+		return FarmingManager.Result.WRONG_TOOL
+	if not inventory.has_item(base_item_id, 1):
+		return FarmingManager.Result.MISSING_ITEM
+	var offer := get_upgrade_offer(inventory)
+	if offer.is_empty() or StringName(offer["base_item_id"]) != base_item_id:
+		return FarmingManager.Result.INVALID_ITEM
+	var cost: int = int(offer["cost"])
+	if not economy.can_afford(cost):
+		return FarmingManager.Result.INSUFFICIENT_FUNDS
+	var inv_snapshot := inventory.get_snapshot()
+	var econ_snapshot := economy.get_snapshot()
+	if not inventory.remove_item(base_item_id, 1):
+		return FarmingManager.Result.MISSING_ITEM
+	if inventory.add_item(StringName(offer["next_item_id"]), 1) != 1:
+		inventory.load_snapshot(inv_snapshot)
+		return FarmingManager.Result.INVENTORY_FULL
+	if not economy.spend_money(cost):
+		inventory.load_snapshot(inv_snapshot)
+		economy.load_snapshot(econ_snapshot)
+		return FarmingManager.Result.INSUFFICIENT_FUNDS
+	return FarmingManager.Result.OK
+
+@rpc("any_peer", "call_remote")
+func request_upgrade(base_item_id: StringName) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not _sender_is_spawned_player(sender):
+		return
+	var actor := _resolve_sender_player(sender)
+	if actor == null:
+		return
+	var inventory := actor.get_node_or_null("PlayerInventory") as PlayerInventory
+	var economy := get_node_or_null("../EconomyManager") as EconomyManager
+	if inventory == null or economy == null:
+		return
+	var result := upgrade_item(inventory, economy, base_item_id)
+	var manager := _resolve_farming_manager()
+	if manager == null:
+		return
+	if result == FarmingManager.Result.OK:
+		manager.rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
+		manager.rpc_id(sender, "_receive_action_completed", &"upgrade", FarmingManager.INVALID_CELL)
+	else:
+		manager.rpc_id(sender, "_receive_action_failed", &"upgrade", FarmingManager.INVALID_CELL, result)
+
 func _on_workbench_craft_requested() -> void:
 	var panel := get_node_or_null(crafting_menu_path)
 	if panel != null and panel.has_method("open_panel"):

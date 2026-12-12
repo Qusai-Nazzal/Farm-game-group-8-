@@ -26,6 +26,10 @@ const ICON_PATHS: Dictionary = {
 	&"vegetable_stew": "res://assets/ui/icons/vegetable_stew.png",
 	&"tomato_jar": "res://assets/ui/icons/tomato_jar.png",
 	&"fodder_bundle": "res://assets/ui/icons/fodder_bundle.png",
+	&"copper_hoe": "res://assets/ui/icons/copper_hoe.png",
+	&"steel_hoe": "res://assets/ui/icons/steel_hoe.png",
+	&"copper_watering_can": "res://assets/ui/icons/copper_can.png",
+	&"steel_watering_can": "res://assets/ui/icons/steel_can.png",
 }
 
 @onready var _icon: TextureRect = %Icon

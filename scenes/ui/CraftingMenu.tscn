@@ -70,6 +70,18 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
+[node name="UpgradeTitle" type="Label" parent="Root/Panel/Margin/Body" unique_id=2100000026]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"Caption"
+text = "Tool Upgrades"
+
+[node name="UpgradeBox" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2100000027]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
 [node name="FeedbackLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=2100000024]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 16)

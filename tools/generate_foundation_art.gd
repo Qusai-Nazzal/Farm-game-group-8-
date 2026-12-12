@@ -1700,6 +1700,34 @@ func _make_crafting_icons() -> void:
 	_rect(fod, 4, 9, 9, 1, C("#6E4520"))
 	_save(fod, "assets/ui/icons/fodder_bundle.png")
 
+func _make_tool_icons() -> void:
+	# E.9.4 upgraded-tool icons (16x16): copper/steel variants of the hoe
+	# and watering can silhouettes, drawn in the established flat style.
+	for spec in [[&"copper_hoe", C("#B87333"), C("#8A5A33")], [&"steel_hoe", C("#C9D2D8"), C("#9AA3A8")]]:
+		var im := _img(16, 16)
+		var metal: Color = spec[1]
+		var metal_d: Color = spec[2]
+		_line_px(im, Vector2i(3, 13), Vector2i(10, 6), C("#8A5A33"))
+		_line_px(im, Vector2i(4, 13), Vector2i(11, 6), C("#6E4520"))
+		_rect(im, 9, 2, 6, 4, metal)
+		_rect(im, 9, 2, 6, 1, metal_d)
+		_rect(im, 9, 5, 6, 1, metal_d)
+		_save(im, "assets/ui/icons/%s.png" % str(spec[0]))
+	for spec2 in [[&"copper_can", C("#B87333"), C("#8A5A33")], [&"steel_can", C("#C9D2D8"), C("#9AA3A8")]]:
+		var im2 := _img(16, 16)
+		var metal2: Color = spec2[1]
+		var metal_d2: Color = spec2[2]
+		_rect(im2, 3, 7, 8, 7, metal2)
+		_rect(im2, 3, 7, 8, 2, metal_d2)
+		_rect(im2, 5, 5, 4, 2, metal_d2)
+		_line_px(im2, Vector2i(11, 9), Vector2i(15, 5), metal2)
+		_line_px(im2, Vector2i(11, 10), Vector2i(15, 6), metal_d2)
+		_px(im2, 6, 4, metal2)
+		_px(im2, 8, 3, metal2)
+		_px(im2, 14, 8, C("#5FB2DC"))
+		_px(im2, 13, 11, C("#5FB2DC"))
+		_save(im2, "assets/ui/icons/%s.png" % str(spec2[0]))
+
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
 	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
@@ -1716,6 +1744,7 @@ func _init() -> void:
 	_make_menu_art_v2()
 	_make_menu_art_v3()
 	_make_crafting_icons()
+	_make_tool_icons()
 	_make_daypart_icons()
 	_make_farm_tiles()
 	_farmer_anim_sheet()
