@@ -151,6 +151,23 @@ func request_select_slot(slot_index: int) -> bool:
 		return true
 	return _inventory.select_slot(slot_index)
 
+## Single move entry point mirroring request_select_slot: authoritative
+## locally in SP/host, an RPC to the host in coop-client (which applies
+## the move and confirms with a snapshot). Never mutates a client replica.
+func request_move_slot(from_index: int, to_index: int) -> bool:
+	_inventory = _resolve_inventory()
+	if _inventory == null:
+		return false
+	if from_index < 0 or from_index >= _inventory.slot_count or to_index < 0 or to_index >= _inventory.slot_count:
+		return false
+	if _game_mode() == 2:
+		var manager := _get_farming_manager()
+		if manager == null:
+			return false
+		manager.rpc_id(1, "request_move_slot", from_index, to_index)
+		return true
+	return _inventory.move_slot(from_index, to_index)
+
 func _resolve_inventory() -> PlayerInventory:
 	if _inventory == null:
 		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory

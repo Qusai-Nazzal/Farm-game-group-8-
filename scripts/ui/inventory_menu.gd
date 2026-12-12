@@ -13,6 +13,8 @@ signal inventory_closed
 
 var _slots: Array[Node] = []
 var _bound_inventory: Node
+## Slot picked up by the first click of a click-click move, -1 when idle.
+var _pending_move_from := -1
 
 @onready var _slot_grid: GridContainer = %SlotGrid
 @onready var _selected_item_label: Label = %SelectedItemLabel
@@ -36,6 +38,7 @@ func open_panel() -> void:
 	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT and not GameManager.session_ready:
 		return
 	_connect_inventory_signals()
+	_pending_move_from = -1
 	refresh_inventory()
 	visible = true
 	if _panel != null:
@@ -50,6 +53,7 @@ func open_panel() -> void:
 func close_panel(restore_player_input: bool = true) -> void:
 	if not visible:
 		return
+	_pending_move_from = -1
 	visible = false
 	if restore_player_input:
 		_set_player_input_enabled(true)
@@ -92,6 +96,11 @@ func refresh_inventory() -> void:
 			definition = database.call("get_item", item_id)
 		var key_text := str(index + 1) if index < 4 else ""
 		_slots[index].call("set_slot", slot_snapshot, definition, index == selected_index, key_text)
+
+	# Pending click-click source stays highlighted until the move lands
+	# or is cancelled; every other slot renders unmodulated.
+	for index in _slots.size():
+		(_slots[index] as Control).modulate = Color(1.35, 1.22, 0.8) if index == _pending_move_from else Color.WHITE
 
 	if _empty_label != null:
 		_empty_label.visible = inventory_is_empty and inventory != null
@@ -169,8 +178,43 @@ func _on_slot_clicked(slot_index: int) -> void:
 	var inventory := _get_inventory()
 	if inventory != null and slot_index >= int(inventory.get("slot_count")):
 		return
+	if _pending_move_from == slot_index:
+		# Second click on the picked-up slot cancels the pending move.
+		_pending_move_from = -1
+		refresh_inventory()
+		return
+	if _pending_move_from >= 0:
+		# Second click on a target: move/swap/merge, then select the target
+		# so the relocated stack is immediately usable.
+		var from_index := _pending_move_from
+		_pending_move_from = -1
+		_request_move(from_index, slot_index)
+		_request_selection(slot_index)
+		refresh_inventory()
+		return
+	# First click: pick up a populated stack (and select it, preserving
+	# the pre-8.3 click-to-select behavior); empty slots only select.
+	_pending_move_from = slot_index if _slot_is_populated(inventory, slot_index) else -1
 	_request_selection(slot_index)
 	refresh_inventory()
+
+func _slot_is_populated(inventory: Node, slot_index: int) -> bool:
+	if inventory == null or not inventory.has_method("get_slot"):
+		return false
+	var slot: Dictionary = inventory.call("get_slot", slot_index)
+	return int(slot.get("quantity", 0)) > 0 and StringName(slot.get("item_id", &"")) != &""
+
+## Route moves through the local player's single entry point so a
+## multiplayer client never mutates its replica locally: the host applies
+## the move and confirms it with an authoritative snapshot.
+func _request_move(from_index: int, to_index: int) -> void:
+	var player := GameManager.get_local_player()
+	if player != null and player.has_method("request_move_slot"):
+		player.call("request_move_slot", from_index, to_index)
+		return
+	var inventory := _get_inventory()
+	if inventory != null and inventory.has_method("move_slot"):
+		inventory.call("move_slot", from_index, to_index)
 
 ## Route selection through the local player's single entry point so a
 ## multiplayer client never mutates its replica locally: the host applies

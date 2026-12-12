@@ -110,6 +110,52 @@ func remove_item(item_id: StringName, quantity: int = 1) -> bool:
 	_emit_inventory_changed()
 	return true
 
+## Moves the stack at from_index to to_index: empty destination receives
+## the whole stack, a different item swaps stacks, and an identical item
+## merges up to max_stack with any remainder staying in the source slot.
+## Returns false (without mutating) for invalid indices, same-slot moves,
+## empty sources, and merges into an already-full stack.
+func move_slot(from_index: int, to_index: int) -> bool:
+	_ensure_slots()
+	if from_index < 0 or from_index >= slot_count or to_index < 0 or to_index >= slot_count:
+		return false
+	if from_index == to_index:
+		return false
+	var source: Dictionary = _slots[from_index]
+	var source_item := StringName(source.get("item_id", &""))
+	var source_quantity := int(source.get("quantity", 0))
+	if source_item == &"" or source_quantity <= 0:
+		return false
+
+	var destination: Dictionary = _slots[to_index]
+	var destination_item := StringName(destination.get("item_id", &""))
+	var destination_quantity := int(destination.get("quantity", 0))
+
+	if destination_item == &"" or destination_quantity <= 0:
+		_slots[to_index] = source
+		_slots[from_index] = _empty_slot()
+	elif destination_item == source_item:
+		var max_stack := _get_max_stack(source_item)
+		if max_stack <= 0:
+			return false
+		var moved := mini(source_quantity, max_stack - destination_quantity)
+		if moved <= 0:
+			return false
+		destination["quantity"] = destination_quantity + moved
+		_slots[to_index] = destination
+		var remaining := source_quantity - moved
+		if remaining <= 0:
+			_slots[from_index] = _empty_slot()
+		else:
+			source["quantity"] = remaining
+			_slots[from_index] = source
+	else:
+		_slots[to_index] = source
+		_slots[from_index] = destination
+
+	_emit_inventory_changed()
+	return true
+
 func get_count(item_id: StringName) -> int:
 	_ensure_slots()
 	var total := 0

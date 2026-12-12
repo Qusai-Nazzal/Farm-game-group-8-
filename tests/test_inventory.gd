@@ -5,6 +5,20 @@ extends SceneTree
 
 var _checks := 0
 var _failures := 0
+var _changed_count := 0
+
+func _on_inventory_changed_counted() -> void:
+	_changed_count += 1
+
+func _setup_inventory(database: ItemDatabase, entries: Dictionary) -> PlayerInventory:
+	var inv := _make_inventory(database)
+	var slots := _empty_slots(12)
+	for slot_index in entries.keys():
+		slots[int(slot_index)] = entries[slot_index]
+	inv.load_snapshot({"slot_count": 12, "hotbar_slot_count": 4, "selected_slot": 0, "slots": slots})
+	inv.inventory_changed.connect(_on_inventory_changed_counted)
+	_changed_count = 0
+	return inv
 
 func _check(condition: bool, label: String) -> void:
 	_checks += 1
@@ -135,6 +149,70 @@ func _init() -> void:
 	inv.select_slot(1)
 	_check(inv.get_selected_item_id() == &"carrot_seed", "selected item id follows backpack selection")
 	_check(inv.get_selected_count() == 4, "selected count follows backpack selection")
+
+	# --- move_slot: move to empty slot ---
+	var mv := _setup_inventory(database, {
+		0: {"item_id": "hoe", "quantity": 1},
+		2: {"item_id": "carrot_seed", "quantity": 5},
+	})
+	mv.select_slot(5)
+	_check(mv.move_slot(2, 9), "move to empty slot accepted")
+	_check(int(mv.get_slot(9).get("quantity", 0)) == 5 and StringName(mv.get_slot(9).get("item_id", &"")) == &"carrot_seed", "stack relocated to slot 9")
+	_check(int(mv.get_slot(2).get("quantity", 0)) == 0, "source slot emptied")
+	_check(_changed_count == 1, "move emitted exactly one inventory_changed")
+	_check(mv.get_selected_slot_index() == 5, "selection index preserved through move")
+	mv.free()
+
+	# --- move_slot: swap different items ---
+	mv = _setup_inventory(database, {
+		0: {"item_id": "hoe", "quantity": 1},
+		7: {"item_id": "turnip_seed", "quantity": 3},
+	})
+	_check(mv.move_slot(0, 7), "swap accepted")
+	_check(StringName(mv.get_slot(0).get("item_id", &"")) == &"turnip_seed" and int(mv.get_slot(0).get("quantity", 0)) == 3, "destination stack swapped into source")
+	_check(StringName(mv.get_slot(7).get("item_id", &"")) == &"hoe" and int(mv.get_slot(7).get("quantity", 0)) == 1, "source stack swapped into destination")
+	_check(mv.get_count(&"hoe") == 1 and mv.get_count(&"turnip_seed") == 3, "swap conserves items")
+	mv.free()
+
+	# --- move_slot: full merge ---
+	mv = _setup_inventory(database, {
+		3: {"item_id": "carrot", "quantity": 15},
+		5: {"item_id": "carrot", "quantity": 5},
+	})
+	_check(mv.move_slot(5, 3), "full merge accepted")
+	_check(int(mv.get_slot(3).get("quantity", 0)) == 20, "merged stack reaches max_stack 20")
+	_check(int(mv.get_slot(5).get("quantity", 0)) == 0, "source emptied by full merge")
+	_check(mv.validate_snapshot(mv.get_snapshot()), "post-merge snapshot validates")
+	mv.free()
+
+	# --- move_slot: partial merge keeps remainder ---
+	mv = _setup_inventory(database, {
+		3: {"item_id": "carrot", "quantity": 15},
+		6: {"item_id": "carrot", "quantity": 10},
+	})
+	_check(mv.move_slot(6, 3), "partial merge accepted")
+	_check(int(mv.get_slot(3).get("quantity", 0)) == 20, "destination filled to max_stack")
+	_check(int(mv.get_slot(6).get("quantity", 0)) == 5, "remainder preserved in source slot")
+	_check(mv.get_count(&"carrot") == 25, "partial merge conserves total")
+	mv.free()
+
+	# --- move_slot: no-ops and rejections leave inventory untouched ---
+	mv = _setup_inventory(database, {
+		3: {"item_id": "carrot", "quantity": 20},
+		6: {"item_id": "carrot", "quantity": 5},
+		7: {"item_id": "hoe", "quantity": 1},
+	})
+	var before := mv.get_slots_snapshot()
+	_check(not mv.move_slot(3, 3), "same-slot move rejected")
+	_check(not mv.move_slot(9, 0), "empty-source move rejected")
+	_check(not mv.move_slot(6, 3), "merge into full stack rejected")
+	_check(not mv.move_slot(-1, 0), "move from -1 rejected")
+	_check(not mv.move_slot(0, 12), "move to 12 rejected")
+	_check(not mv.move_slot(12, 0), "move from 12 rejected")
+	_check(not mv.move_slot(0, -1), "move to -1 rejected")
+	_check(mv.get_slots_snapshot() == before, "rejected moves leave slots untouched")
+	_check(_changed_count == 0, "rejected moves emit no inventory_changed")
+	mv.free()
 
 	print("TEST-INVENTORY %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	inv.free()
