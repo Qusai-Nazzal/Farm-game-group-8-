@@ -23,8 +23,12 @@
 [ext_resource type="Resource" path="res://resources/items/crops/pumpkin.tres" id="21_pumpk"]
 [ext_resource type="Resource" path="res://resources/items/seeds/cabbage_seed.tres" id="22_cseed"]
 [ext_resource type="Resource" path="res://resources/items/crops/cabbage.tres" id="23_cabb"]
+[ext_resource type="Resource" path="res://resources/items/crops/pumpkin_pie.tres" id="24_ppie"]
+[ext_resource type="Resource" path="res://resources/items/crops/vegetable_stew.tres" id="25_stew"]
+[ext_resource type="Resource" path="res://resources/items/crops/tomato_jar.tres" id="26_tjar"]
+[ext_resource type="Resource" path="res://resources/items/materials/fodder_bundle.tres" id="27_fodd"]
 
 [resource]
 script = ExtResource("14_0ramv")
-items = Array[ExtResource("5_hfsjq")]([ExtResource("6_hwuas"), ExtResource("7_ang3n"), ExtResource("8_ivxv1"), ExtResource("9_max6y"), ExtResource("10_eehii"), ExtResource("11_6sdig"), ExtResource("12_fy04x"), ExtResource("13_ea2w3"), ExtResource("18_wseed"), ExtResource("19_wheat"), ExtResource("20_pseed"), ExtResource("21_pumpk"), ExtResource("22_cseed"), ExtResource("23_cabb")])
+items = Array[ExtResource("5_hfsjq")]([ExtResource("6_hwuas"), ExtResource("7_ang3n"), ExtResource("8_ivxv1"), ExtResource("9_max6y"), ExtResource("10_eehii"), ExtResource("11_6sdig"), ExtResource("12_fy04x"), ExtResource("13_ea2w3"), ExtResource("18_wseed"), ExtResource("19_wheat"), ExtResource("20_pseed"), ExtResource("21_pumpk"), ExtResource("22_cseed"), ExtResource("23_cabb"), ExtResource("24_ppie"), ExtResource("25_stew"), ExtResource("26_tjar"), ExtResource("27_fodd")])
 crops = Array[ExtResource("1_y0px8")]([ExtResource("2_1iuyi"), ExtResource("3_6afha"), ExtResource("4_6rp14"), ExtResource("15_wheat"), ExtResource("16_pumpk"), ExtResource("17_cabb")])

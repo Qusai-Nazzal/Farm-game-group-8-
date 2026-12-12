@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/ui/icons/fodder_bundle.png" id="1_icon"]
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"fodder_bundle"
+display_name = "Fodder Bundle"
+description = "A tied bundle of wheat stalks, ready for the animals."
+icon = ExtResource("1_icon")
+category = 3
+max_stack = 20
+sell_price = 85

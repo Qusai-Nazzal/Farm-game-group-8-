@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/PauseMenu.tscn" id="8_pause"]
 [ext_resource type="Script" path="res://scripts/systems/save_service.gd" id="7_save"]
 [ext_resource type="Script" path="res://scripts/audio/audio_director.gd" id="9_audio"]
+[ext_resource type="PackedScene" path="res://scenes/ui/CraftingMenu.tscn" id="10_craft"]
 
 [node name="Main" type="Node2D" unique_id=289361675]
 
@@ -21,6 +22,8 @@ script = ExtResource("3_dc040")
 [node name="InventoryMenu" parent="." unique_id=2100000006 instance=ExtResource("4_invm")]
 
 [node name="ShopMenu" parent="." unique_id=2100000008 instance=ExtResource("5_shop")]
+
+[node name="CraftingMenu" parent="." unique_id=2100000013 instance=ExtResource("10_craft")]
 
 [node name="DaySummary" parent="." unique_id=2100000011 instance=ExtResource("6_daysum")]
 

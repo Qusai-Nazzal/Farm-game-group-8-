@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"tomato_jar"
+display_name = "Preserved Tomatoes"
+description = "Sun-ripened tomatoes, bottled for the pantry."
+ingredients = {"tomato": 2}
+output_item_id = &"tomato_jar"
+output_quantity = 1
+category = &"food"

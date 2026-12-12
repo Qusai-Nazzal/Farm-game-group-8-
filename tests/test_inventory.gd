@@ -261,6 +261,63 @@ func _init() -> void:
 	_check(turnip_def != null and not turnip_def.regrows, "turnip does not regrow")
 	_check(database.validate(), "database still validates with 9.2 content")
 
+	# --- Phase 9.3 crafting: recipe validation + atomic transactions ---
+	var valid_recipe := RecipeDefinition.new()
+	valid_recipe.recipe_id = &"test_pie"
+	valid_recipe.display_name = "Test Pie"
+	valid_recipe.ingredients = {&"pumpkin": 1, &"wheat": 1}
+	valid_recipe.output_item_id = &"pumpkin_pie"
+	valid_recipe.output_quantity = 1
+	_check(valid_recipe.is_valid(database), "valid recipe passes validation")
+	var bad_ing := RecipeDefinition.new()
+	bad_ing.recipe_id = &"bad_ing"
+	bad_ing.ingredients = {&"nope_item": 1}
+	bad_ing.output_item_id = &"pumpkin_pie"
+	_check(not bad_ing.is_valid(database), "unknown ingredient rejected")
+	var bad_out := RecipeDefinition.new()
+	bad_out.recipe_id = &"bad_out"
+	bad_out.ingredients = {&"wheat": 1}
+	bad_out.output_item_id = &"nope_out"
+	_check(not bad_out.is_valid(database), "unknown output rejected")
+	var zero_qty := RecipeDefinition.new()
+	zero_qty.recipe_id = &"zero_qty"
+	zero_qty.ingredients = {&"wheat": 0}
+	zero_qty.output_item_id = &"pumpkin_pie"
+	_check(not zero_qty.is_valid(database), "zero ingredient quantity rejected")
+	var neg_out := RecipeDefinition.new()
+	neg_out.recipe_id = &"neg_out"
+	neg_out.ingredients = {&"wheat": 1}
+	neg_out.output_item_id = &"pumpkin_pie"
+	neg_out.output_quantity = -1
+	_check(not neg_out.is_valid(database), "negative output quantity rejected")
+	var empty_ing := RecipeDefinition.new()
+	empty_ing.recipe_id = &"empty_ing"
+	empty_ing.output_item_id = &"pumpkin_pie"
+	_check(not empty_ing.is_valid(database), "empty ingredients rejected")
+
+	var cm := CraftingManager.new()
+	var dup_recipe := valid_recipe.duplicate() as RecipeDefinition
+	_check(cm.register_recipes([valid_recipe, dup_recipe, bad_ing], database) == 1, "registration accepts only valid unique recipes")
+	_check(cm.get_recipe(&"test_pie") != null and cm.get_recipe(&"nope") == null, "recipe lookup by id")
+
+	var cinv := _make_inventory(database)
+	cinv.add_item(&"pumpkin", 1)
+	cinv.add_item(&"wheat", 3)
+	_check(int(cm.craft_item(cinv, &"test_pie")) == 0, "craft succeeds with ingredients present")
+	_check(cinv.get_count(&"pumpkin") == 0 and cinv.get_count(&"wheat") == 2 and cinv.get_count(&"pumpkin_pie") == 1, "craft consumed exactly inputs and added output")
+	_check(int(cm.craft_item(cinv, &"test_pie")) == FarmingManager.Result.MISSING_ITEM, "insufficient ingredients rejected")
+	_check(cinv.get_count(&"pumpkin_pie") == 1 and cinv.get_count(&"wheat") == 2, "rejected craft changed nothing")
+	# Full-inventory output failure rolls ingredients back.
+	var full_slots: Array = []
+	for i in 12:
+		full_slots.append({"item_id": "wheat", "quantity": 20})
+	full_slots[11] = {"item_id": "pumpkin", "quantity": 2}
+	cinv.load_snapshot({"slot_count": 12, "hotbar_slot_count": 4, "selected_slot": 0, "slots": full_slots})
+	_check(int(cm.craft_item(cinv, &"test_pie")) == FarmingManager.Result.INVENTORY_FULL, "craft into full inventory rejected")
+	_check(cinv.get_count(&"pumpkin") == 2 and cinv.get_count(&"wheat") == 220 and cinv.get_count(&"pumpkin_pie") == 0, "full-inventory rollback kept ingredients, added nothing")
+	cinv.free()
+	cm.free()
+
 	print("TEST-INVENTORY %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	inv.free()
 	inv2.free()

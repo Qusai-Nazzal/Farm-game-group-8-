@@ -240,6 +240,48 @@ func _ready() -> void:
 		if grid.is_in_bounds(hay_cell) and int(grid.call("get_terrain", hay_cell)) == 0:
 			var hay_bottom: Vector2 = grid.call("cell_to_world", hay_cell) + Vector2(0, 8)
 			_add_dressing_sprite(farm, "HayProp", VENDOR + "/props/hay_bale.png", hay_bottom)
+	# Crafting service + workbench (E.9.3): scene-owned manager wired to
+	# the item database and recipe resources; bench prop with a trunk-like
+	# single-cell blocker so the player stands beside it to interact.
+	var crafting_mgr := farm.get_node_or_null("CraftingManager")
+	if crafting_mgr == null:
+		crafting_mgr = Node.new()
+		crafting_mgr.name = "CraftingManager"
+		crafting_mgr.set_script(load("res://scripts/systems/crafting_manager.gd"))
+		farm.add_child(crafting_mgr)
+		crafting_mgr.owner = farm
+	crafting_mgr.set("database", load("res://resources/items/item_database.tres"))
+	var recipe_list: Array[RecipeDefinition] = []
+	for recipe_path in [
+		"res://resources/recipes/pumpkin_pie.tres",
+		"res://resources/recipes/vegetable_stew.tres",
+		"res://resources/recipes/tomato_jar.tres",
+		"res://resources/recipes/fodder_bundle.tres",
+	]:
+		recipe_list.append(load(recipe_path) as RecipeDefinition)
+	crafting_mgr.set("recipes", recipe_list)
+	var workbench := farm.get_node_or_null("Workbench") as Node2D
+	if workbench == null:
+		workbench = Node2D.new()
+		workbench.name = "Workbench"
+		workbench.set_script(load("res://scripts/interaction/workbench.gd"))
+		farm.add_child(workbench)
+		workbench.owner = farm
+	workbench.position = Vector2(470, 332)
+	var bench_sprite := workbench.get_node_or_null("BenchSprite") as Sprite2D
+	var bench_tex := load(VENDOR + "/props/bench.png") as Texture2D
+	if bench_sprite == null:
+		bench_sprite = Sprite2D.new()
+		bench_sprite.name = "BenchSprite"
+		workbench.add_child(bench_sprite)
+		bench_sprite.owner = farm
+	if bench_tex != null:
+		bench_sprite.texture = bench_tex
+		bench_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		bench_sprite.position = Vector2(0, -bench_tex.get_height() / 2.0 + 6.0)
+	var bench_cell: Vector2i = grid.call("world_to_cell", Vector2(470, 332))
+	collision.set_cell(bench_cell, 0, BLOCKER_COORD)
+
 	# ambient butterflies (decorative sprites; see scripts/visual/butterfly.gd)
 	var butterfly_script := load("res://scripts/visual/butterfly.gd") as GDScript
 	for spec2 in [[Vector2(150, 190), "Butterfly1"], [Vector2(470, 130), "Butterfly2"]]:

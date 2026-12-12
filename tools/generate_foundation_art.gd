@@ -1655,6 +1655,51 @@ func _make_menu_art_v3() -> void:
 	_speckle(bk, Rect2i(580, 330, 60, 26), [C("#6FBF4A")], 20, 915)
 	_save(bk, "assets/ui/menu_backdrop.png")
 
+func _make_crafting_icons() -> void:
+	# E.9.3 original output icons (16x16), drawn with rects/blobs in the
+	# established icon style (dark outline, flat tones, warm palette).
+	var ink := C("#2E1B0E")
+	# Pumpkin pie: golden crust dome over a dish, lattice marks, cherry.
+	var pie := _img(16, 16)
+	_blob(pie, 8, 9, 6, C("#C97B3D"))
+	_blob(pie, 8, 7, 5, C("#E08A3C"))
+	_rect(pie, 2, 11, 12, 3, C("#B0814E"))
+	_rect(pie, 2, 11, 12, 1, C("#8A5A33"))
+	for lx in [5, 8, 11]:
+		_px(pie, lx, 6, C("#B0814E"))
+		_px(pie, lx, 8, C("#B0814E"))
+	_px(pie, 8, 4, C("#D94F3D"))
+	_save(pie, "assets/ui/icons/pumpkin_pie.png")
+	# Vegetable stew: brown bowl, broth surface, veg dots, steam wisps.
+	var stew := _img(16, 16)
+	_rect(stew, 3, 10, 10, 4, C("#8A5A33"))
+	_rect(stew, 3, 10, 10, 1, C("#6E4520"))
+	_blob(stew, 8, 9, 5, C("#C97B3D"))
+	_px(stew, 5, 8, C("#E08A3C"))
+	_px(stew, 10, 8, C("#6FBF4A"))
+	_px(stew, 8, 9, C("#F7E8C3"))
+	_px(stew, 6, 3, C("#E8E4DA"))
+	_px(stew, 6, 5, C("#E8E4DA"))
+	_px(stew, 10, 4, C("#E8E4DA"))
+	_px(stew, 10, 6, C("#E8E4DA"))
+	_save(stew, "assets/ui/icons/vegetable_stew.png")
+	# Preserved tomatoes: glass jar, red contents, wooden lid.
+	var jar := _img(16, 16)
+	_rect(jar, 4, 3, 8, 3, C("#8A5A33"))
+	_rect(jar, 4, 3, 8, 1, C("#B0814E"))
+	_rect(jar, 5, 6, 6, 8, C("#C94F3D"))
+	_rect(jar, 5, 6, 2, 8, C("#E06A52"))
+	_px(jar, 6, 7, C("#F7E8C3"))
+	_rect(jar, 4, 13, 8, 1, ink)
+	_save(jar, "assets/ui/icons/tomato_jar.png")
+	# Fodder bundle: golden stalks tied with a brown band.
+	var fod := _img(16, 16)
+	for sx in [4, 6, 8, 10, 12]:
+		_line_px(fod, Vector2i(sx, 15), Vector2i(sx + (sx - 8) / 2, 2), C("#E3B341") if sx % 4 == 0 else C("#C9962E"))
+	_rect(fod, 4, 9, 9, 3, C("#8A5A33"))
+	_rect(fod, 4, 9, 9, 1, C("#6E4520"))
+	_save(fod, "assets/ui/icons/fodder_bundle.png")
+
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
 	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
@@ -1670,6 +1715,7 @@ func _init() -> void:
 	_make_menu_art()
 	_make_menu_art_v2()
 	_make_menu_art_v3()
+	_make_crafting_icons()
 	_make_daypart_icons()
 	_make_farm_tiles()
 	_farmer_anim_sheet()

@@ -13,6 +13,7 @@ extends CanvasLayer
 @export var objective_manager_path: NodePath = NodePath("../Farm/ObjectiveManager")
 @export var save_service_path: NodePath = NodePath("../SaveService")
 @export var oliver_path: NodePath = NodePath("../Farm/FarmerOliver")
+@export var workbench_path: NodePath = NodePath("../Farm/Workbench")
 
 @onready var _day_value: Label = %DayValue
 @onready var _time_value: Label = %TimeValue
@@ -46,6 +47,7 @@ var _prompt_accum: float = 0.0
 var _prompt_text: String = ""
 var _prompt_tween: Tween
 var _oliver: Node
+var _workbench: Node
 
 func _ready() -> void:
 	_setup_toast_stack()
@@ -161,6 +163,10 @@ func _update_prompt() -> void:
 			var oliver := _resolve_oliver()
 			if oliver != null and oliver.has_method("can_talk_to_local_player") and bool(oliver.call("can_talk_to_local_player")):
 				text = "[E] Talk to Oliver"
+			else:
+				var bench := _resolve_workbench()
+				if bench != null and bench.has_method("can_use_to_local_player") and bool(bench.call("can_use_to_local_player")):
+					text = "[E] Craft"
 	_set_prompt_text(text)
 
 func _player_input_enabled(player: Node) -> bool:
@@ -171,6 +177,11 @@ func _resolve_oliver() -> Node:
 	if _oliver == null and not oliver_path.is_empty():
 		_oliver = get_node_or_null(oliver_path)
 	return _oliver
+
+func _resolve_workbench() -> Node:
+	if _workbench == null and not workbench_path.is_empty():
+		_workbench = get_node_or_null(workbench_path)
+	return _workbench
 
 func _set_prompt_text(text: String) -> void:
 	if text == _prompt_text:
