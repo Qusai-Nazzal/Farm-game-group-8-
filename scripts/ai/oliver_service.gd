@@ -20,6 +20,9 @@ const MAX_RECENT_TOPICS := 4
 const TOPICS_ALLOWLIST: Array[String] = ["farming", "planting", "watering", "harvesting", "crops", "inventory", "shop", "objectives", "daily_routine", "general_conversation"]
 const MODEL_PATH := "hf://NobodyWho/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q4_K_M.gguf"
 const GENERATION_TIMEOUT_SECONDS := 20.0
+const MODEL_LOAD_TIMEOUT_SECONDS := 60.0
+const MODEL_LOAD_RETRY_COOLDOWN_MSEC := 30000
+const MAX_HISTORY_ENTRIES := 120
 const SYSTEM_PROMPT := "You are Farmer Oliver, a friendly retired farmer mentor in a cozy farming game. Answer in 1-3 short warm sentences. Only use facts from the supplied game context; never invent prices, items, weather, crops, or events. If you are unsure, say so kindly. The context may include a Relationship memory line summarizing real saved facts (how often you have spoken, when you met, when you last spoke, recent topics). Use it naturally and sparingly; never invent specific past words or events beyond those facts."
 const CLIENT_ONLY_LINE := "Oliver is listening on the host's farm for now — full conversations arrive in a later update."
 const BUSY_LINE := "Hold on, friend — Oliver's still mulling over that last one. Give him a moment."
@@ -38,6 +41,9 @@ var _model: Variant = null
 var _model_loading: bool = false
 var _model_ready: bool = false
 var _model_failed: bool = false
+var _load_attempt_id: int = 0
+var _last_load_attempt_msec: int = 0
+var _load_timer: Timer
 var _remote_sessions: Dictionary = {}
 var _active_generation_peer: int = 0
 var _client_request_id: int = 0
@@ -127,28 +133,59 @@ func submit_message(text: String) -> void:
 	elif _model_ready and _active_generation_peer == 0:
 		_start_generation_for_peer(1, trimmed)
 	else:
-		if not _model_failed and not _model_loading:
-			_start_model_load()
+		_start_model_load()
 		_append_message("oliver", _respond(trimmed))
 	_turn_index += 1
 
 func _start_model_load() -> void:
-	if _model_loading or _model_ready or _model_failed:
+	if _model_loading or _model_ready:
 		return
+	var now := Time.get_ticks_msec()
+	# A failed attempt is recoverable: retry after a cooldown instead of
+	# latching failure for the whole scene lifetime. Canned replies keep
+	# the conversation working in the meantime (one attempt at a time).
+	if _model_failed and now - _last_load_attempt_msec < MODEL_LOAD_RETRY_COOLDOWN_MSEC:
+		return
+	_last_load_attempt_msec = now
 	if not ClassDB.class_exists("NobodyWhoChat") or not ClassDB.class_exists("NobodyWhoModel"):
 		_model_failed = true
 		return
+	_model_failed = false
 	_model_loading = true
-	_load_model_async()
+	_load_attempt_id += 1
+	var attempt := _load_attempt_id
+	if _load_timer == null:
+		_load_timer = Timer.new()
+		_load_timer.one_shot = true
+		_load_timer.timeout.connect(_on_model_load_timeout)
+		add_child(_load_timer)
+	_load_timer.start(MODEL_LOAD_TIMEOUT_SECONDS)
+	_load_model_async(attempt)
 
-func _load_model_async() -> void:
+func _load_model_async(attempt: int) -> void:
 	var model = await NobodyWhoModel.create(MODEL_PATH, {})
+	if attempt != _load_attempt_id:
+		# Timed out or superseded by a newer attempt: a stale completion
+		# must not overwrite the current load state or leak a duplicate.
+		return
+	if _load_timer != null:
+		_load_timer.stop()
 	_model_loading = false
 	if model == null:
 		_model_failed = true
 		return
 	_model = model
 	_model_ready = true
+	_model_failed = false
+
+func _on_model_load_timeout() -> void:
+	if not _model_loading:
+		return
+	# Invalidate the pending create so its late completion is ignored,
+	# then mark failed so the cooldown retry path can recover.
+	_load_attempt_id += 1
+	_model_loading = false
+	_model_failed = true
 
 func _session_for_peer(peer_id: int) -> Dictionary:
 	if not _remote_sessions.has(peer_id):
@@ -200,6 +237,10 @@ func _generate_async_for_peer(peer_id: int, prompt: String, player_text: String,
 	var chat = await _ensure_chat_async(peer_id)
 	if chat == null:
 		_finish_generation_for_peer(peer_id, request_id, _respond_for_peer(player_text, peer_id))
+		return
+	if not _is_current_request(peer_id, request_id):
+		# Cancelled/timed out while the chat was being created: do not
+		# start inference nobody is waiting for on this chat.
 		return
 	var stream = await chat.ask(prompt)
 	if stream == null:
@@ -583,6 +624,19 @@ func _on_panel_user_closed() -> void:
 
 func _append_message(role: String, text: String) -> void:
 	_history.append({"role": role, "text": text})
+	if _history.size() > MAX_HISTORY_ENTRIES:
+		# Bound the local display history (and the panel label rebuilt
+		# from it) across a long session instead of growing forever.
+		# Keep the newest entries; the panel is rebuilt without the new
+		# message, which the signal below then appends exactly once.
+		var keep_from := _history.size() - 41
+		var kept: Array[Dictionary] = []
+		for i in range(keep_from, _history.size() - 1):
+			kept.append(_history[i])
+		_history = kept
+		_history.append({"role": role, "text": text})
+		if _panel != null:
+			_panel.reset_history(kept)
 	message_appended.emit(role, text)
 
 func _greeting_text() -> String:
@@ -824,8 +878,7 @@ func request_submit_dialogue(text: String, client_request_id: int, token: int) -
 	if _model_ready:
 		_start_generation_for_peer(sender, trimmed)
 	else:
-		if not _model_failed and not _model_loading:
-			_start_model_load()
+		_start_model_load()
 		_deliver_response(sender, _respond_for_peer(trimmed, sender))
 
 @rpc("any_peer", "call_remote")

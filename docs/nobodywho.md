@@ -44,6 +44,13 @@ whenever the model is loading, unavailable, cancelled, or timed out.
   model loads. Generation is async (`ask()` → token stream → `completed()`)
   with a 20 s watchdog, cancellation on dialogue close/walk-away/teardown,
   and one generation at a time (late submissions fall back to canned).
+- Model loading has a 60 s watchdog: a stalled or failed create marks the
+  load failed (canned replies continue) and a later message retries after a
+  30 s cooldown — failure never latches for the whole session, and a stale
+  completion can never overwrite a newer attempt. Exactly one
+  `NobodyWhoModel` instance exists per `OliverService` lifetime; the local
+  display history is bounded (newest 120 entries kept, panel rebuilt on
+  trim) so long sessions cannot grow it without limit.
 - Config: `n_ctx` 2048, `template_variables.enable_thinking = false`
   (Qwen3 reasoning output suppressed), temperature sampler 0.3, display
   truncated to ~600 chars. System prompt lives in `oliver_service.gd`.
@@ -65,7 +72,12 @@ whenever the model is loading, unavailable, cancelled, or timed out.
 Lenovo IdeaPad Gaming 3 15IAH7, i5-12450H, RTX 3050 Laptop 4 GB, 16 GB RAM,
 Godot 4.8, headless editor/game runs:
 
-- GPU create (cached model): ~1.8 s (first-ever create incl. download: ~15.8 s)
+- GPU create (cached model): ~1.8 s (first-ever create incl. download: ~15.8 s);
+  two further headless integration runs (2026-12-12) showed cached-file →
+  model-loaded in ~1.4 s by NobodyWho's own timestamps. Repeated
+  open/generate/close cycles in those runs showed no retained growth in
+  Godot-tracked memory and clean shutdown (native llama.cpp memory is
+  released with the model object at scene teardown).
 - Greeting: first token ~196 ms, total ~299 ms; farming question ~131 ms
 - CPU fallback (`use_gpu: false`): create ~0.6 s, first token ~1.6 s, total ~1.7 s
 - VRAM peak during generation: 931 MiB (nvidia-smi sampled; baseline ~9 MiB)
@@ -129,6 +141,54 @@ save. Since Slice 6.7 each submitted client message updates the host's
 client-slot record before inference runs, so the host's saved client
 record is authoritative and is delivered to joining clients through the
 initial-sync bundle.
+
+## Distribution and deployment (Slice 6.8)
+
+- **Engine/platform:** Godot 4.8 stable. The committed extension is a
+  **Windows x86_64** build only (`addons/nobodywho/`, trimmed from the
+  upstream release zip). Linux/macOS export does **not** work with this
+  tree: re-copy the full upstream `addons/nobodywho/` folder (all
+  platforms) from the pinned release (above) and re-verify the
+  `.gdextension` library entries before shipping on other platforms.
+- **Git LFS:** the 145,620,992-byte Windows DLL exceeds GitHub's 100 MB
+  limit and is stored via Git LFS (`.gitattributes`). Clone with
+  `git lfs install` + `git clone` (or `git lfs pull`); without LFS the DLL
+  is a small text pointer and the game will fail to load the extension.
+  Release builds must include the **real** DLL, not the LFS pointer.
+- **Licenses — read before redistributing:**
+  - NobodyWho Godot extension: **EUPL-1.2** (see
+    `addons/nobodywho/LICENSE`, shipped upstream). EUPL-1.2 is a reciprocal
+    (copyleft-style) licence for the covered work; keep the licence notice
+    with any redistribution of the extension binary and review EUPL
+    obligations before public distribution. Do not relicense or swap the
+    binary for a differently-licensed build without checking its terms.
+  - Model weights: **Apache-2.0** (see *Model* above). Standard Apache-2.0
+    notice/attribution obligations apply to redistributions of the weights
+    themselves; this project does not redistribute the weights (below).
+- **Model files: downloaded, never committed.** The 484,220,608-byte GGUF
+  lives outside the repo in the per-user NobodyWho cache
+  (`%LOCALAPPDATA%\nobodywho\models\NobodyWho\Qwen_Qwen3-0.6B-GGUF\` on
+  Windows). It is fetched from Hugging Face on **first use on that
+  machine** (needs internet once, ~15.8 s measured including download on
+  the dev laptop, longer on slow connections) and loaded fully offline
+  afterwards. A release therefore does **not** contain the model; each
+  player's machine downloads it independently. If offline-first
+  distribution is ever required, the weights would have to be bundled
+  deliberately under Apache-2.0 terms — that is not the current setup.
+- **GPU/CPU:** inference uses Vulkan when available (independent of the
+  game's Compatibility renderer) and falls back to CPU automatically;
+  CPU-only mode (`use_gpu: false`) works with higher latency (measured
+  above). No discrete GPU is required to run the game.
+- **Multiplayer players:** only the host needs the model/cache; clients
+  never download or initialise it (the extension DLL still loads with the
+  game on every peer, but `OliverService` never calls model creation on a
+  client).
+- **Release checklist:** export with Godot 4.8 → include the real
+  (non-pointer) Windows DLL via LFS-aware packaging → ship
+  `addons/nobodywho/LICENSE` → verify a clean machine can clone/pull,
+  launch, talk to Oliver (first run downloads the model; later runs are
+  offline), and host a co-op session where the client talks to Oliver
+  through the host. No additional models are downloaded by the game.
 
 ## Removing the integration
 

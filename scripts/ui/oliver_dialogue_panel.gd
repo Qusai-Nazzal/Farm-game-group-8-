@@ -42,6 +42,13 @@ func close_dialogue() -> void:
 		_input_line.text = ""
 	visible = false
 
+func reset_history(entries: Array) -> void:
+	if _history_label == null:
+		return
+	_history_label.text = ""
+	for entry in entries:
+		append_message(str(entry.get("role", "")), str(entry.get("text", "")))
+
 func append_message(role: String, text: String) -> void:
 	if _history_label == null:
 		return
