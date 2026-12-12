@@ -68,6 +68,38 @@ practice: *“Pixel art and fonts by Kenney (kenney.nl), CC0 1.0.”*
 
 ## Project-original assets
 
+### Golden-Hour Storybook foundation art (Phase 7, Slice 7.2)
+
+- **Author:** Group 8 contributors (project-original artwork)
+- **License:** project-original; included in this repository under the same
+  terms as the project code. Not third-party stock.
+- **Source of truth:** `tools/generate_foundation_art.gd` (deterministic
+  procedural pixel painting; re-run headless, then re-import in the editor)
+- **Files:**
+  - `assets/ui/panels/panel.png`, `assets/ui/panels/dialogue_panel.png`
+    (48×48 nine-patch, margin 10)
+  - `assets/ui/buttons/button_{normal,hover,pressed,disabled}.png`
+    (48×24 nine-patch, margins 10×6)
+  - `assets/ui/slots/slot.png`, `assets/ui/slots/slot_selected.png`
+    (32×32 nine-patch, margin 4)
+  - `assets/ui/icons/{coin,hoe,watering_can,seed_bag,carrot,turnip,tomato}.png`
+    (16×16)
+  - `assets/sprites/characters/farmer_sheet.png`,
+    `assets/sprites/characters/oliver_sheet.png` (64×24 sheets;
+    frames: down, up, side, side-walk)
+  - `assets/sprites/environment/proof_tiles.png` (128×32 atlas; order
+    documented in the generator), `assets/sprites/environment/tree.png`
+    (32×48)
+- **Modifications:** n/a (authored for this project)
+- **Visual direction:** `docs/golden_hour_art_direction.md`
+- **Status:** UI textures live via `resources/themes/GameTheme.tres` v2;
+  characters/tiles/icons proven in `scenes/visual/ArtProof.tscn` and
+  integrated into gameplay scenes by later Phase 7 slices.
+
+---
+
+## Project-original assets (pre-existing)
+
 ### `icon.svg`
 
 - **Author:** Group 8 (project-original)

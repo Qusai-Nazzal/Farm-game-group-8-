@@ -1,5 +1,9 @@
 # Visual Style Guide
 
+> **Superseded (Phase 7, Slice 7.2):** the binding art direction is now
+> `docs/golden_hour_art_direction.md` (Golden-Hour Storybook). This guide is
+> retained as history for the Kenney-era decisions below.
+
 Group 8 — cozy top-down pixel-art farming game (Godot 4.7.x, Compatibility).
 
 This guide defines the shared visual direction for every role. Keep new art,

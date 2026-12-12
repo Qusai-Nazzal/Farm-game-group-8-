@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/visual/art_proof.gd" id="1_proof"]
+
+[node name="ArtProof" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_proof")

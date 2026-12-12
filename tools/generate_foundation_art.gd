@@ -1,0 +1,699 @@
+extends SceneTree
+## Slice 7.2 foundation art generator (original pixel art, painted in code).
+## Run headless: godot --headless --path . -s res://tools/generate_foundation_art.gd
+## Deterministic (fixed seeds for scatter). Outputs the committed PNGs under
+## assets/ui/* and assets/sprites/*; re-run --import afterwards in the editor.
+## All artwork here is project-original (Group 8) in the Golden-Hour
+## Storybook direction — see docs/golden_hour_art_direction.md.
+
+func C(hex: String) -> Color:
+	var h := hex.trim_prefix("#")
+	return Color(h.substr(0, 2).hex_to_int() / 255.0, h.substr(2, 2).hex_to_int() / 255.0, h.substr(4, 2).hex_to_int() / 255.0)
+
+func _img(w: int, h: int) -> Image:
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	return im
+
+func _px(im: Image, x: int, y: int, c: Color) -> void:
+	if x >= 0 and y >= 0 and x < im.get_width() and y < im.get_height():
+		im.set_pixel(x, y, c)
+
+func _rect(im: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
+	im.fill_rect(Rect2i(x, y, w, h), c)
+
+func _map(im: Image, rows: Array, palette: Dictionary, ox: int, oy: int) -> void:
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row.substr(x, 1)
+			if palette.has(ch):
+				_px(im, ox + x, oy + y, palette[ch])
+
+func _save(im: Image, path: String) -> void:
+	var abs_path := ProjectSettings.globalize_path("res://" + path)
+	var dir := abs_path.get_base_dir()
+	if not DirAccess.dir_exists_absolute(dir):
+		DirAccess.make_dir_recursive_absolute(dir)
+	var err := im.save_png(abs_path)
+	print("ART ", path, " err=", err)
+
+func _speckle(im: Image, box: Rect2i, colors: Array, count: int, seed_val: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	for i in count:
+		var c: Color = colors[rng.randi_range(0, colors.size() - 1)]
+		_px(im, box.position.x + rng.randi_range(0, box.size.x - 1), box.position.y + rng.randi_range(0, box.size.y - 1), c)
+
+# ---------------------------------------------------------------- UI textures
+func _panel_texture(glow: bool) -> Image:
+	var im := _img(48, 48)
+	var ink := C("#2E1B0E")
+	var wood_d := C("#5C3A21")
+	var wood_m := C("#8A5A33")
+	var wood_l := C("#B0814E")
+	var cream := C("#F7E8C3")
+	var gold := C("#FFC93C")
+	_rect(im, 0, 0, 48, 48, ink)
+	_rect(im, 1, 1, 46, 46, wood_d)
+	_rect(im, 3, 3, 42, 42, wood_m)
+	_rect(im, 4, 4, 40, 40, wood_l)
+	_rect(im, 5, 5, 38, 38, cream)
+	# bottom shade inside the cream
+	_rect(im, 5, 41, 38, 2, C("#EAD9AC"))
+	# corner rivets (gold with ink centre) inside the wood frame
+	for corner in [Vector2i(2, 2), Vector2i(43, 2), Vector2i(2, 43), Vector2i(43, 43)]:
+		_rect(im, corner.x, corner.y, 3, 3, gold)
+		_px(im, corner.x + 1, corner.y + 1, ink)
+	if glow:
+		# dialogue variant: bright gold inner line + corner flourishes
+		for i in range(6, 42):
+			_px(im, i, 6, gold)
+			_px(im, i, 41, gold)
+			_px(im, 6, i, gold)
+			_px(im, 41, i, gold)
+		for corner2 in [Vector2i(5, 5), Vector2i(40, 5), Vector2i(5, 40), Vector2i(40, 40)]:
+			_rect(im, corner2.x, corner2.y, 2, 2, gold)
+	# wood grain dashes on the frame band + paper speckle
+	_speckle(im, Rect2i(3, 3, 42, 2), [wood_d, ink], 10, 71)
+	_speckle(im, Rect2i(3, 43, 42, 2), [wood_d, ink], 10, 72)
+	# (no centre speckle: the centre stretches arbitrarily under 9-patch
+	# and single-pixel noise would scale into blotches on large panels)
+	return im
+
+func _button_texture(kind: String) -> Image:
+	var im := _img(48, 24)
+	var ink := C("#2E1B0E")
+	var wood_d := C("#5C3A21")
+	var face := C("#F7E8C3")
+	var face_hi := C("#FFF3D6")
+	var gold := C("#FFC93C")
+	var outer := wood_d
+	match kind:
+		"hover":
+			face = C("#FFFBEB")
+			outer = C("#D99A1F")
+		"pressed":
+			face = C("#EAD9AC")
+		"disabled":
+			face = C("#CFC4A8")
+			outer = C("#8D8272")
+	_rect(im, 0, 0, 48, 24, ink)
+	_rect(im, 1, 1, 46, 22, outer)
+	_rect(im, 2, 2, 44, 20, face)
+	# top highlight / pressed inner shadow
+	_rect(im, 2, 2, 44, 3, face_hi if kind != "pressed" else C("#D9C491"))
+	if kind == "pressed":
+		_rect(im, 2, 5, 44, 1, ink)
+	# rivets
+	for rx in [3, 42]:
+		_rect(im, rx, 3, 2, 2, gold if kind != "disabled" else C("#A79B82"))
+		_rect(im, rx, 19, 2, 2, gold if kind != "disabled" else C("#A79B82"))
+	return im
+
+func _slot_texture(selected: bool) -> Image:
+	var im := _img(32, 32)
+	var ink := C("#2E1B0E")
+	var frame := C("#FFC93C") if selected else C("#5C3A21")
+	var frame2 := C("#D99A1F") if selected else C("#8A5A33")
+	_rect(im, 0, 0, 32, 32, ink)
+	_rect(im, 1, 1, 30, 30, frame)
+	_rect(im, 3, 3, 26, 26, frame2)
+	_rect(im, 4, 4, 24, 24, C("#EAD9AC"))
+	# recessed shadow top/left, highlight bottom/right
+	_rect(im, 4, 4, 24, 2, C("#B49B6B"))
+	_rect(im, 4, 4, 2, 24, C("#B49B6B"))
+	_rect(im, 4, 26, 24, 2, C("#FFF3D6"))
+	_rect(im, 26, 4, 2, 24, C("#FFF3D6"))
+	return im
+
+# ------------------------------------------------------------------- icons
+func _icon(rows: Array, pal: Dictionary) -> Image:
+	var im := _img(16, 16)
+	_map(im, rows, pal, 0, 0)
+	return im
+
+func _make_icons() -> void:
+	var ink := C("#2E1B0E")
+	# coin
+	_icon([
+		".....KKKKKK.....",
+		"...KKGGGGGGKK...",
+		"..KGYYYYYYYYGK..",
+		".KGYYWWWYYYYYGK.",
+		".KGYYWWYYYYYYYK.",
+		"KGYYYYYYYYYYYYGK",
+		"KGYYYYKKYYYYYYGK",
+		"KGYYYKKKKYYYYYGK",
+		"KGYYYKKKKYYYYYGK",
+		"KGYYYYKKYYYYYYGK",
+		"KGYYYYYYYYYYYYGK",
+		".KGYYYYYYYYYYGK.",
+		".KGYYYYYYYYYYGK.",
+		"..KGGYYYYYYGGK..",
+		"...KKGGGGGGKK...",
+		".....KKKKKK.....",
+	], {"K": ink, "G": C("#D99A1F"), "Y": C("#FFC93C"), "W": C("#FFE9A8"), "g": C("#B87E14")}).save_png(ProjectSettings.globalize_path("res://assets/ui/icons/coin.png"))
+	print("ART icon coin done")
+	# hoe (diagonal)
+	var hoe := _img(16, 16)
+	_map(hoe, [
+		"....KKKKKKK.....",
+		"...KMMMMMMMK....",
+		"..KMWWMMMMMKK...",
+		"..KMWMMMMMMMMK..",
+		"...KKKMMMMMMMK..",
+		"......KKHHHK....",
+		".....KHHHHK.....",
+		"....KHHHK.......",
+		"...KHHHK........",
+		"..KHHHK.........",
+		".KHHHK..........",
+		"KHHHK...........",
+		"HHHK............",
+		"HHK.............",
+		"HK..............",
+		"K...............",
+	], {"K": ink, "M": C("#9AA3A8"), "W": C("#D7DEE3"), "H": C("#8A5A33")}, 0, 0)
+	_save(hoe, "assets/ui/icons/hoe.png")
+	# watering can
+	var can := _img(16, 16)
+	_map(can, [
+		"................",
+		".....KKKKKK.....",
+		"....KTTTTTTK....",
+		"...KTWWTTTTTK...",
+		"..KTWWTTTTTTK...",
+		"..KTTTTTTTTK.K..",
+		".KTTTTTTK..K.K..",
+		"KTTTTTTK....K...",
+		"KTTTTTTK........",
+		".KTTTTTTKKKKK...",
+		"..KTTTTTTTTTTK..",
+		"..KTTTTTTTTTTK..",
+		"..KKTTTTTTTTKK..",
+		"....KKKKKKKK....",
+		"................",
+		"................",
+	], {"K": ink, "T": C("#3E8EA6"), "W": C("#7FC4D8")}, 0, 0)
+	_save(can, "assets/ui/icons/watering_can.png")
+	# seed bag
+	var bag := _img(16, 16)
+	_map(bag, [
+		".......KK.......",
+		"......KGGK......",
+		".....KGGGGK.....",
+		"....KKKKKKKK....",
+		"...KBBBBBBBBK...",
+		"..KBBWWBBBBBBK..",
+		"..KBWBBBBBBBBK..",
+		"..KBBBBBBBBBBK..",
+		"..KBBBKKKBBBBK..",
+		"..KBBKWWWKBBBK..",
+		"..KBBKWWWKBBBK..",
+		"..KBBBKKKBBBBK..",
+		"..KBBBBBBBBBBK..",
+		"...KBBBBBBBBK...",
+		"....KKKKKKKK....",
+		"................",
+	], {"K": ink, "B": C("#D9B77C"), "G": C("#8A5A33"), "W": C("#7A4A21")}, 0, 0)
+	_save(bag, "assets/ui/icons/seed_bag.png")
+	# carrot
+	var carrot := _img(16, 16)
+	_map(carrot, [
+		"......K..K......",
+		".....KGK.KGK....",
+		"....KGGKKGGK....",
+		".....KGGGGK.....",
+		"......KKKK......",
+		".....KOOOO K....".replace(" ", "K"),
+		"....KOOOOOK.....",
+		"....KOOoOOOK....",
+		".....KOOOOOK....",
+		".....KOOoOOK....",
+		"......KOOOK.....",
+		"......KOOOK.....",
+		".......KOK......",
+		".......KOK......",
+		"........K.......",
+		"................",
+	], {"K": ink, "G": C("#3E7C2E"), "O": C("#F08A24"), "o": C("#C96A14")}, 0, 0)
+	_save(carrot, "assets/ui/icons/carrot.png")
+	# turnip
+	var turnip := _img(16, 16)
+	_map(turnip, [
+		".....K..K..K....",
+		"....KGK.KGK.K...",
+		"....KGGKGGK.....",
+		".....KKKKK......",
+		"....KPPPPPK.....",
+		"...KPPPPPPPK....",
+		"..KPWWPPPPPPK...",
+		"..KPWWPPPPPPK...",
+		"..KWWWWWWWWK....",
+		"..KWWWWWWWWK....",
+		"...KWWWWWWK.....",
+		"....KWWWWK......",
+		".....KWWK.......",
+		"......KK........",
+		"................",
+		"................",
+	], {"K": ink, "G": C("#3E7C2E"), "P": C("#C95FA0"), "W": C("#FBF3E4")}, 0, 0)
+	_save(turnip, "assets/ui/icons/turnip.png")
+	# tomato
+	var tomato := _img(16, 16)
+	_map(tomato, [
+		".......KK.......",
+		"......KGGK......",
+		"....KGGGGGGK....",
+		"...KGRRRRRRGK...",
+		"..KRWWRRRRRRRK..",
+		"..KRWRRRRRRRRK..",
+		".KRRRRRRRRRRRRK.",
+		".KRRRRRRRRRRRRK.",
+		".KRRRRRRRRRRRRK.",
+		"..KRRRRRRRRRRK..",
+		"..KRRRRRRRRRRK..",
+		"...KRRRRRRRRK...",
+		"....KKKKKKKK....",
+		"................",
+		"................",
+		"................",
+	], {"K": ink, "G": C("#3E7C2E"), "R": C("#D94F3D"), "W": C("#FFB3A0")}, 0, 0)
+	_save(tomato, "assets/ui/icons/tomato.png")
+
+# --------------------------------------------------------------- characters
+func _farmer_pal() -> Dictionary:
+	return {
+		"K": C("#2E1B0E"), "H": C("#C9922E"), "h": C("#EFC25E"),
+		"S": C("#F4C79B"), "s": C("#DEA878"), "B": C("#6E4520"), "E": C("#2E1B0E"),
+		"R": C("#C94F3D"), "r": C("#9E3829"), "D": C("#3E6B8E"), "d": C("#2E5170"),
+		"O": C("#5C3A21"), "o": C("#3B2314"), "W": C("#F7E8C3"), "P": C("#8A5A33"), "p": C("#6E4520"),
+	}
+
+func _farmer_down() -> Array:
+	return [
+		".....KKKKKK.....",
+		"....KhhhhhhhK...",
+		"...KhhhhhhhhhK..",
+		".KhhHHHHHHHHhhK.",
+		"..KSSSSSSSSSSK..",
+		"..KSBSSSSSSBSK..",
+		"..KSSESSSSSESK..",
+		"..KSSSSSSSSSSK..",
+		"..KsSSSSSSSSsK..",
+		"...KSSSSSSSSK...",
+		"....KKssssKK....",
+		"..KRRRRRRRRRRK..",
+		".KRRRRWWRRRRRK..",
+		".KRRRRRRRRRRRK..",
+		".KRRRRRRRRRRRK..",
+		".KSRRRRRRRRRSK..",
+		"..KrrrrrrrrrrK..",
+		"..KOOOOOOOOOOK..",
+		"...KDDDDDDDDK...",
+		"...KDDDKKDDDK...",
+		"...KDDDKKDDDK...",
+		"...KDDDKKDDDK...",
+		"..KOOOKKKOOOOK..",
+		"..KoooK.KoooK...",
+	]
+
+func _farmer_up() -> Array:
+	return [
+		".....KKKKKK.....",
+		"....KhhhhhhhK...",
+		"...KhhhhhhhhhK..",
+		".KhhHHHHHHHHhhK.",
+		"..KBBBBBBBBBBK..",
+		"..KBBBBBBBBBBK..",
+		"..KBBBBBBBBBBK..",
+		"..KBBBBBBBBBBK..",
+		"..KBBBBBBBBBBK..",
+		"...KBBBBBBBBK...",
+		"....KKssssKK....",
+		"..KRRRKRRKRRRK..",
+		".KRRRPPPPRRRRK..",
+		".KRRRPPPPRRRRK..",
+		".KRRRppppRRRRK..",
+		".KSRRPPPPRRSRK..",
+		"..KrrrPPPPrrK...",
+		"..KOOOOOOOOOOK..",
+		"...KDDDDDDDDK...",
+		"...KDDDKKDDDK...",
+		"...KDDDKKDDDK...",
+		"...KDDDKKDDDK...",
+		"..KOOOKKKOOOOK..",
+		"..KoooK.KoooK...",
+	]
+
+func _farmer_side(walk: bool) -> Array:
+	var legs: Array
+	if walk:
+		legs = [
+			"....KDDDDDDDDK..",
+			"....KDDDKDDDK...",
+			".....KDDKDDK....",
+			"....KKDDKKOOK...",
+			"...KOOOK.KooK...",
+		]
+	else:
+		legs = [
+			"....KDDDDDDDDK..",
+			"....KDDDKDDDK...",
+			"....KDDDKDDDK...",
+			"....KDDDKDDDK...",
+			"...KOOOKKOOOK...",
+		]
+	var rows: Array = [
+		"....KKKKKK......",
+		"...KhhhhhhhK....",
+		"..KhhhhhhhhK....",
+		".KhhHHHHHHHHhK..",
+		"....KSSSSSSK....",
+		"....KSBSSSSK....",
+		"....KSSESSESK...",
+		"....KSSSSSSSK...",
+		"....KsSSSSsK....",
+		".....KSSSSK.....",
+		".....KKssKK.....",
+		"....KRRRRRRK....",
+		"....KRRRRRRRK...",
+		"....KRRRRRRRK...",
+		"....KRRRRRSK....",
+		"....KrrrrrrK....",
+		"....KOOOOOOK....",
+		"....KDDDDDDK....",
+	]
+	rows.append_array(legs)
+	return rows
+
+func _oliver_pal() -> Dictionary:
+	return {
+		"K": C("#2E1B0E"), "C": C("#7A5230"), "c": C("#9A6B3F"),
+		"G": C("#CFCFC4"), "g": C("#9A9A8E"), "S": C("#EFC39B"), "s": C("#D9A878"),
+		"E": C("#2E1B0E"), "V": C("#4E7A3A"), "v": C("#3B5C2C"),
+		"Y": C("#E8A020"), "T": C("#6E4520"), "t": C("#54341A"), "O": C("#4A2E18"),
+	}
+
+func _oliver_down() -> Array:
+	return [
+		"....KKKKKKKK....",
+		"...KccccccccK...",
+		"...KCCCCCCCCK...",
+		"...KCCCCCCCCCK..",
+		"..KSSSSSSSSSSK..",
+		"..KGSSESSSEG K..".replace(" ", "S"),
+		"..KSSSSSSSSSSK..",
+		"..KGGGGGGGGGGK..",
+		"..KGGGGGGGGGGK..",
+		"...KGGGKKGGGK...",
+		"....KggggggK....",
+		"..KVVVVYYVVVVK..",
+		".KVVVVVVVVVVVVK.",
+		".KVVVVVVVVVVVVK.",
+		".KVVVVVVVVVVVVK.",
+		".KSVVVVVVVVVSK..",
+		"..KvvvvvvvvvvK..",
+		"..KTTTTTTTTTTK..",
+		"...KTTTTTTTTK...",
+		"...KTTTKTTTK....",
+		"...KTTTKTTTK....",
+		"...KTTTKTTTK....",
+		"..KOOOKKOOOOK...",
+		"..KoooK.KoooK...",
+	]
+
+func _oliver_up() -> Array:
+	return [
+		"....KKKKKKKK....",
+		"...KccccccccK...",
+		"...KCCCCCCCCK...",
+		"...KCCCCCCCCCK..",
+		"..KGGGGGGGGGGK..",
+		"..KGGGGGGGGGGK..",
+		"..KGGGGGGGGGGK..",
+		"..KGGGGGGGGGGK..",
+		"..KGGGGGGGGGGK..",
+		"...KGGGGGGGGK...",
+		"....KggggggK....",
+		"..KVVVVVVVVVVK..",
+		".KVVVVVVVVVVVVK.",
+		".KVVVVVVVVVVVVK.",
+		".KVVVVVVVVVVVVK.",
+		".KSVVVVVVVVVSK..",
+		"..KvvvvvvvvvvK..",
+		"..KTTTTTTTTTTK..",
+		"...KTTTTTTTTK...",
+		"...KTTTKTTTK....",
+		"...KTTTKTTTK....",
+		"...KTTTKTTTK....",
+		"..KOOOKKOOOOK...",
+		"..KoooK.KoooK...",
+	]
+
+func _oliver_side(walk: bool) -> Array:
+	var legs: Array
+	if walk:
+		legs = [
+			"....KTTTTTTTTK..",
+			"....KTTTKTTTK...",
+			".....KTTKTTK....",
+			"....KKTTKKOOK...",
+			"...KOOOK.KooK...",
+		]
+	else:
+		legs = [
+			"....KTTTTTTTTK..",
+			"....KTTTKTTTK...",
+			"....KTTTKTTTK...",
+			"....KTTTKTTTK...",
+			"...KOOOKKOOOK...",
+		]
+	var rows: Array = [
+		"....KKKKKKKK....",
+		"...KccccccccK...",
+		"...KCCCCCCCCK...",
+		"...KCCCCCCCCC K.".replace(" ", "K"),
+		"....KSSSSSSK....",
+		"....KSSESSEK....",
+		"....KSSSSSSKS...",
+		"....KGGGGGGK....",
+		"....KGGgGGgK....",
+		".....KGGGGK.....",
+		".....KKggKK.....",
+		"....KVVVVVVK....",
+		"....KVVVVVVK....",
+		"....KVVVVVVK....",
+		"....KVVVVS K....".replace(" ", "K"),
+		"....KvvvvvvK....",
+		"....KTTTTTTK....",
+		"....KTTTTTTK....",
+	]
+	rows.append_array(legs)
+	return rows
+
+func _make_characters() -> void:
+	var farmer := _img(64, 24)
+	_map(farmer, _farmer_down(), _farmer_pal(), 0, 0)
+	_map(farmer, _farmer_up(), _farmer_pal(), 16, 0)
+	_map(farmer, _farmer_side(false), _farmer_pal(), 32, 0)
+	_map(farmer, _farmer_side(true), _farmer_pal(), 48, 0)
+	_save(farmer, "assets/sprites/characters/farmer_sheet.png")
+	var oliver := _img(64, 24)
+	_map(oliver, _oliver_down(), _oliver_pal(), 0, 0)
+	_map(oliver, _oliver_up(), _oliver_pal(), 16, 0)
+	_map(oliver, _oliver_side(false), _oliver_pal(), 32, 0)
+	_map(oliver, _oliver_side(true), _oliver_pal(), 48, 0)
+	_save(oliver, "assets/sprites/characters/oliver_sheet.png")
+
+# ---------------------------------------------------------- environment tiles
+func _grass_tile(variant: int) -> Image:
+	var im := _img(16, 16)
+	_rect(im, 0, 0, 16, 16, C("#6FBF4A"))
+	_speckle(im, Rect2i(0, 0, 16, 16), [C("#5CA93E"), C("#8FD45F"), C("#64B344")], 60, 100 + variant)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 200 + variant
+	for i in 10:
+		var bx := rng.randi_range(1, 14)
+		var by := rng.randi_range(1, 13)
+		_px(im, bx, by + 1, C("#4E9434"))
+		_px(im, bx, by, C("#8FD45F"))
+	if variant == 2:
+		# little flower clusters
+		for fp in [Vector2i(3, 4), Vector2i(11, 9), Vector2i(6, 13)]:
+			_px(im, fp.x, fp.y - 1, C("#FFFFFF"))
+			_px(im, fp.x - 1, fp.y, C("#FFFFFF"))
+			_px(im, fp.x + 1, fp.y, C("#FFC93C"))
+			_px(im, fp.x, fp.y + 1, C("#FF9EBB"))
+			_px(im, fp.x, fp.y, C("#FFC93C"))
+	return im
+
+func _path_tile() -> Image:
+	var im := _img(16, 16)
+	_rect(im, 0, 0, 16, 16, C("#D9B77C"))
+	_speckle(im, Rect2i(0, 0, 16, 16), [C("#C7A15E"), C("#EAD39B"), C("#B98F4E")], 70, 300)
+	return im
+
+func _soil_tile(wet: bool) -> Image:
+	var im := _img(16, 16)
+	var base := C("#654B2A") if wet else C("#8A5A33")
+	var dark := C("#46331C") if wet else C("#5F3D22")
+	var lite := C("#7A5A38") if wet else C("#A9764A")
+	_rect(im, 0, 0, 16, 16, base)
+	for ry in [3, 7, 11]:
+		_rect(im, 0, ry, 16, 1, dark)
+		_rect(im, 0, ry + 1, 16, 1, lite)
+	_speckle(im, Rect2i(0, 0, 16, 16), [dark, lite], 26, 400 if wet else 401)
+	if wet:
+		_speckle(im, Rect2i(0, 0, 16, 16), [C("#7A8B99")], 8, 402)
+	return im
+
+func _fence_tile() -> Image:
+	var im := _img(16, 16)
+	var ink := C("#2E1B0E")
+	for px_x in [2, 11]:
+		_rect(im, px_x, 1, 3, 15, C("#8A5A33"))
+		_px(im, px_x, 1, ink)
+		_px(im, px_x + 2, 1, ink)
+		_rect(im, px_x, 2, 1, 13, C("#B0814E"))
+	for ry in [5, 10]:
+		_rect(im, 0, ry, 16, 3, C("#B0814E"))
+		_rect(im, 0, ry, 16, 1, C("#C99B66"))
+		_rect(im, 0, ry + 2, 16, 1, C("#8A5A33"))
+	return im
+
+func _blob(im: Image, cx: int, cy: int, r: int, c: Color) -> void:
+	for y in range(cy - r, cy + r + 1):
+		for x in range(cx - r, cx + r + 1):
+			var dx := x - cx
+			var dy := y - cy
+			if dx * dx + dy * dy <= r * r:
+				_px(im, x, y, c)
+
+func _bush_tile(with_fruit: bool) -> Image:
+	var im := _img(16, 16)
+	_blob(im, 5, 10, 5, C("#2E5C22"))
+	_blob(im, 11, 9, 5, C("#2E5C22"))
+	_blob(im, 8, 7, 5, C("#2E5C22"))
+	_blob(im, 5, 9, 4, C("#3E7C2E"))
+	_blob(im, 11, 8, 4, C("#3E7C2E"))
+	_blob(im, 8, 6, 4, C("#4E9434"))
+	_speckle(im, Rect2i(2, 3, 12, 8), [C("#6FBF4A"), C("#8FD45F")], 16, 500)
+	if with_fruit:
+		for fp in [Vector2i(4, 8), Vector2i(9, 6), Vector2i(12, 10), Vector2i(7, 11)]:
+			_px(im, fp.x, fp.y, C("#D94F3D"))
+			_px(im, fp.x, fp.y - 1, C("#FF8A75"))
+	return im
+
+func _stones_tile() -> Image:
+	var im := _img(16, 16)
+	var ink := C("#2E1B0E")
+	var stones := [Rect2i(1, 10, 6, 4), Rect2i(9, 12, 6, 3), Rect2i(6, 6, 4, 3)]
+	for s in stones:
+		_rect(im, s.position.x, s.position.y, s.size.x, s.size.y, C("#9AA3A8"))
+		_rect(im, s.position.x, s.position.y, s.size.x, 1, C("#C9D2D8"))
+		_rect(im, s.position.x, s.position.y + s.size.y - 1, s.size.x, 1, ink)
+		_px(im, s.position.x, s.position.y, ink)
+		_px(im, s.position.x + s.size.x - 1, s.position.y, ink)
+	return im
+
+func _sprout_tile() -> Image:
+	var im := _img(16, 16)
+	_rect(im, 7, 9, 2, 7, C("#3E7C2E"))
+	_blob(im, 4, 7, 3, C("#57B25E"))
+	_blob(im, 11, 6, 3, C("#57B25E"))
+	_px(im, 3, 6, C("#A8DE7E"))
+	_px(im, 10, 5, C("#A8DE7E"))
+	_px(im, 8, 9, C("#A8DE7E"))
+	return im
+
+func _wall_tile() -> Image:
+	var im := _img(16, 16)
+	var ink := C("#2E1B0E")
+	for band in range(4):
+		var y0 := band * 4
+		_rect(im, 0, y0, 16, 4, C("#B0814E"))
+		_rect(im, 0, y0, 16, 1, C("#C99B66"))
+		_rect(im, 0, y0 + 3, 16, 1, ink)
+		_px(im, 1, y0 + 1, ink)
+		_px(im, 14, y0 + 1, ink)
+	_speckle(im, Rect2i(0, 0, 16, 16), [C("#9A6B3F")], 14, 600)
+	return im
+
+func _roof_tile() -> Image:
+	var im := _img(16, 16)
+	var ink := C("#2E1B0E")
+	for row in range(4):
+		var y0 := row * 4
+		_rect(im, 0, y0, 16, 4, C("#B5543C") if row % 2 == 0 else C("#A84B35"))
+		_rect(im, 0, y0, 16, 1, C("#D97B5F"))
+		_rect(im, 0, y0 + 3, 16, 1, ink)
+		for sx in range(0, 16, 4):
+			_px(im, sx + (2 if row % 2 == 0 else 0), y0 + 2, ink)
+	return im
+
+func _door_tile() -> Image:
+	var im := _img(16, 16)
+	var ink := C("#2E1B0E")
+	_rect(im, 0, 0, 16, 16, C("#7A5230"))
+	for sx in [4, 8, 12]:
+		_rect(im, sx, 0, 1, 16, ink)
+	_rect(im, 0, 0, 16, 1, ink)
+	_rect(im, 0, 15, 16, 1, ink)
+	_px(im, 10, 8, C("#FFC93C"))
+	_px(im, 1, 1, C("#9A6B3F"))
+	_px(im, 13, 1, C("#9A6B3F"))
+	return im
+
+func _make_env() -> void:
+	# Sheet order (8 cols x 2 rows of 16px tiles), col = index % 8, row = index / 8:
+	# 0 grass_a, 1 grass_b, 2 grass_flowers, 3 path, 4 soil_dry, 5 soil_wet,
+	# 6 fence, 7 bush, 8 stones, 9 sprout, 10 tomato_ripe, 11 wood_wall,
+	# 12 roof, 13 door, 14 bush_fruit, 15 (unused)
+	var tiles: Array = [
+		_grass_tile(0), _grass_tile(1), _grass_tile(2), _path_tile(),
+		_soil_tile(false), _soil_tile(true), _fence_tile(), _bush_tile(false),
+		_stones_tile(), _sprout_tile(), _bush_tile(true), _wall_tile(),
+		_roof_tile(), _door_tile(), _bush_tile(true), _grass_tile(0),
+	]
+	var sheet := _img(128, 32)
+	for i in tiles.size():
+		var t: Image = tiles[i]
+		var ox := (i % 8) * 16
+		var oy := (i / 8) * 16
+		for y in 16:
+			for x in 16:
+				var c := t.get_pixel(x, y)
+				if c.a > 0.0:
+					_px(sheet, ox + x, oy + y, c)
+	_save(sheet, "assets/sprites/environment/proof_tiles.png")
+	# tree 32x48
+	var tree := _img(32, 48)
+	_rect(tree, 14, 32, 5, 16, C("#6E4520"))
+	_rect(tree, 14, 32, 2, 16, C("#8A5A33"))
+	_rect(tree, 12, 46, 9, 2, C("#54341A"))
+	for blob in [[15, 17, 11], [7, 22, 7], [24, 21, 8], [16, 9, 8]]:
+		_blob(tree, blob[0] + 1, blob[1] + 1, blob[2], C("#2E5C22"))
+	for blob2 in [[15, 16, 10], [7, 21, 6], [24, 20, 7], [16, 8, 7]]:
+		_blob(tree, blob2[0], blob2[1], blob2[2], C("#3E7C2E"))
+	_speckle(tree, Rect2i(4, 4, 24, 24), [C("#6FBF4A"), C("#8FD45F")], 60, 700)
+	for ap in [Vector2i(9, 14), Vector2i(20, 10), Vector2i(24, 18), Vector2i(13, 24)]:
+		_px(tree, ap.x, ap.y, C("#D94F3D"))
+		_px(tree, ap.x, ap.y - 1, C("#FF8A75"))
+	_save(tree, "assets/sprites/environment/tree.png")
+
+func _init() -> void:
+	_save(_panel_texture(false), "assets/ui/panels/panel.png")
+	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
+	_save(_button_texture("normal"), "assets/ui/buttons/button_normal.png")
+	_save(_button_texture("hover"), "assets/ui/buttons/button_hover.png")
+	_save(_button_texture("pressed"), "assets/ui/buttons/button_pressed.png")
+	_save(_button_texture("disabled"), "assets/ui/buttons/button_disabled.png")
+	_save(_slot_texture(false), "assets/ui/slots/slot.png")
+	_save(_slot_texture(true), "assets/ui/slots/slot_selected.png")
+	_make_icons()
+	_make_characters()
+	_make_env()
+	print("ART-GENERATION-DONE")
+	quit()
