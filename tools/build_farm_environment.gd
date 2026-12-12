@@ -14,6 +14,10 @@ const NEW_TILESET := "res://resources/tilesets/farm_tileset_v2.tres"
 # docs/thetogi_vendor_setup.md); soil/decorations keep farm_tileset_v2
 # (soil, crops, fences, house, trees unchanged this slice).
 const GROUND_TILESET := "res://resources/tilesets/farm_ground_thetogi.tres"
+# E.8: soil and crop layers move to vendor TileSets (see
+# tools/build_thetogi_soil_crop_tilesets.gd); gameplay coords/logic unchanged.
+const SOIL_TILESET := "res://resources/tilesets/farm_soil_thetogi.tres"
+const CROP_TILESET := "res://resources/tilesets/farm_crops_thetogi.tres"
 const BLOCKER_COORD := Vector2i(3, 3)
 # E.5: vendor TheTogi dressing (see docs/thetogi_vendor_setup.md). Sprites
 # are placed by this builder into Farm.tscn; no pack pixels are tracked.
@@ -49,15 +53,16 @@ func _ready() -> void:
 	var soil := farm.get_node("SoilLayer") as TileMapLayer
 	var decor := farm.get_node("DecorationsLayer") as TileMapLayer
 	var collision := farm.get_node("CollisionLayer") as TileMapLayer
-	var new_ts := load(NEW_TILESET) as TileSet
 	var ground_ts := load(GROUND_TILESET) as TileSet
-	if ground_ts == null:
-		push_error("TheTogi ground TileSet missing (%s) — run tools/build_thetogi_ground_tileset.gd with the vendor pack installed (docs/thetogi_vendor_setup.md)" % GROUND_TILESET)
+	var soil_ts := load(SOIL_TILESET) as TileSet
+	var crop_ts := load(CROP_TILESET) as TileSet
+	if ground_ts == null or soil_ts == null or crop_ts == null:
+		push_error("TheTogi TileSets missing — run tools/build_thetogi_ground_tileset.gd and tools/build_thetogi_soil_crop_tilesets.gd with the vendor pack installed (docs/thetogi_vendor_setup.md)")
 		get_tree().quit(1)
 		return
 	ground.tile_set = ground_ts
-	soil.tile_set = new_ts
-	decor.tile_set = new_ts
+	soil.tile_set = soil_ts
+	decor.tile_set = crop_ts
 	# Collision stays physical but must not render (its Kenney tiles would
 	# draw straight over the new decor layer).
 	if collision != null:
@@ -99,14 +104,23 @@ func _ready() -> void:
 			else:
 				coord = grass_slots[absi(hash(cell)) % grass_slots.size()]
 			ground.set_cell(cell, 0, coord)
-	# soil pass: untilled variants exactly on SOIL_BED terrain cells
+	# Cobble junction corners + dirt top edge north of the house footprint
+	# (softens the hard path/grass and house-yard boundaries).
+	for junction in [Vector2i(13, 16), Vector2i(8, 16)]:
+		ground.set_cell(junction, 0, Vector2i(9, 2))
+	for x in range(33, 39):
+		ground.set_cell(Vector2i(x, 15), 0, Vector2i(3, 1))
+
+	# soil pass: untilled variants exactly on SOIL_BED terrain cells.
+	# Index (y%4)*2+(x%2) matches the visualizer's untilled export below.
+	var untilled_slots: Array[Vector2i] = [Vector2i(6, 0), Vector2i(7, 0), Vector2i(6, 1), Vector2i(7, 0), Vector2i(6, 0), Vector2i(7, 0), Vector2i(6, 1), Vector2i(7, 0)]
 	var bed_min := Vector2i(999, 999)
 	var bed_max := Vector2i(-1, -1)
 	for y in size.y:
 		for x in size.x:
 			var cell := Vector2i(x, y)
 			if int(grid.call("get_terrain", cell)) == 1:
-				soil.set_cell(cell, 0, Vector2i(x % 2, 1))
+				soil.set_cell(cell, 0, untilled_slots[(absi(y) % 4) * 2 + (x % 2)])
 				bed_min.x = mini(bed_min.x, x)
 				bed_min.y = mini(bed_min.y, y)
 				bed_max.x = maxi(bed_max.x, x)
@@ -254,8 +268,12 @@ func _ready() -> void:
 		farm.add_child(grade)
 		grade.owner = farm
 	# refresh soil visuals through the visualizer so initial state is coherent
+	# (E.8: point its soil exports at the vendor soil tiles).
 	var visualizer := farm.get_node_or_null("FarmVisualizer")
 	if visualizer != null and visualizer.has_method("refresh_all"):
+		visualizer.set("tilled_dry_atlas_coords", [Vector2i(6, 1), Vector2i(6, 0)])
+		visualizer.set("tilled_watered_atlas_coords", [Vector2i(7, 0), Vector2i(7, 0)])
+		visualizer.set("untilled_atlas_coords", untilled_slots)
 		visualizer.call("refresh_all")
 	var out := PackedScene.new()
 	var pack_err := out.pack(farm)

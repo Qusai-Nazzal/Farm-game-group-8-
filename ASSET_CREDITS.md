@@ -151,8 +151,8 @@ practice: *“Pixel art and fonts by Kenney (kenney.nl), CC0 1.0.”*
   references vendor atlas coordinates.
 - **Used for:** production farm ground terrain (grass, dirt, cobblestone)
   from Phase E.4, extended in E.5 to the farmhouse (inn), trees, fences,
-  scatter vegetation, and props. Soil/crops remain original art until a
-  later slice.
+  scatter vegetation, and props, and in E.8 to soil tiles and crop-stage
+  sprites (turnip uses cabbage-row art; the pack has no turnip).
 
 ### Stardew Valley assets
 

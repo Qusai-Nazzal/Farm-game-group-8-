@@ -2,8 +2,10 @@ class_name FarmVisualizer
 extends Node
 
 const SOURCE_ID := 0
-## Mature-crop sway variants (atlas coords in farm_tileset_v2): base -> sway.
-const SWAY_COORDS := {Vector2i(6, 0): Vector2i(7, 0), Vector2i(6, 1): Vector2i(7, 1), Vector2i(6, 3): Vector2i(7, 3)}
+## Mature-crop sway variants: base -> sway. Empty since E.8: the vendor
+## crop sheet has no sway-variant tiles, so mature crops hold still
+## (decorative butterflies/ActionEffects still animate the world).
+const SWAY_COORDS := {}
 
 @export var grid_path: NodePath = NodePath("../FarmGrid")
 @export var soil_layer_path: NodePath = NodePath("../SoilLayer")
@@ -12,6 +14,10 @@ const SWAY_COORDS := {Vector2i(6, 0): Vector2i(7, 0), Vector2i(6, 1): Vector2i(7
 @export var farming_manager_path: NodePath = NodePath("../FarmingManager")
 @export var tilled_dry_atlas_coords: Array[Vector2i] = [Vector2i(0, 2), Vector2i(1, 2)]
 @export var tilled_watered_atlas_coords: Array[Vector2i] = [Vector2i(0, 3), Vector2i(1, 3)]
+## Untilled variants indexed by (y % 4) * 2 + (x % 2); the builder sets
+## these to the active soil TileSet's dirt tiles (defaults preserve the
+## original computed (parity, y%4) behaviour).
+@export var untilled_atlas_coords: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1, 3)]
 
 var _grid: FarmGrid
 var _soil_layer: TileMapLayer
@@ -90,6 +96,9 @@ func _get_soil_atlas_coord(cell: Vector2i, data: Dictionary) -> Vector2i:
 		var existing := _soil_layer.get_cell_atlas_coords(cell)
 		if existing != Vector2i(-1, -1):
 			return existing
+		var untilled_index := (absi(cell.y) % 4) * 2 + parity
+		if untilled_index < untilled_atlas_coords.size():
+			return untilled_atlas_coords[untilled_index]
 		return Vector2i(parity, absi(cell.y) % 4)
 	if bool(data.get(FarmGrid.KEY_WATERED_TODAY, false)):
 		if not tilled_watered_atlas_coords.is_empty():
