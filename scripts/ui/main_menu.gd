@@ -64,7 +64,15 @@ func _on_new_game_pressed() -> void:
 func _on_continue_pressed() -> void:
 	if _transitioning or _confirming_new_game:
 		return
-	if not SaveService.validate_save_file():
+	var kind := SaveService.peek_save_kind()
+	if kind == SaveService.MODE_MULTIPLAYER:
+		if GameManager.start_host() != OK:
+			_set_feedback("Could not start host (port %d may be in use)" % GameManager.MULTIPLAYER_PORT)
+			return
+		_set_feedback("")
+		_start_game(true)
+		return
+	if kind != SaveService.MODE_SINGLE or not SaveService.validate_save_file():
 		_set_feedback("Save file is invalid" if SaveService.has_save_file() else "No save found")
 		_refresh_continue_button()
 		return

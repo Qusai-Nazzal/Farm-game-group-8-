@@ -353,6 +353,10 @@ func request_initial_sync() -> void:
 	var inventory := _resolve_inventory(actor, null)
 	if inventory == null or _session_token() == 0:
 		return
+	var main_node := get_parent().get_parent() if get_parent() != null else null
+	var save_service := main_node.get_node_or_null("SaveService") if main_node != null else null
+	if save_service != null:
+		save_service.call("apply_pending_client_restore")
 	_syncing_peers[sender] = _session_token()
 	var timer := Timer.new()
 	timer.one_shot = true

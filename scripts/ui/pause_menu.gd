@@ -99,6 +99,9 @@ func _on_save_game_pressed() -> void:
 	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
 		_set_feedback("Only the host can save")
 		return
+	if GameManager.current_mode == GameManager.GameMode.COOP_HOST and not _has_second_player():
+		_set_feedback("Second player has not joined yet")
+		return
 	var save_service := get_node_or_null(save_service_path) if not save_service_path.is_empty() else null
 	if save_service == null or not save_service.has_method("save_game"):
 		_set_feedback("Could not save game")
@@ -212,6 +215,15 @@ func _is_other_modal_open() -> bool:
 			continue
 		var modal := get_node_or_null(path)
 		if modal != null and bool(modal.get("visible")):
+			return true
+	return false
+
+func _has_second_player() -> bool:
+	var farm := get_node_or_null("../Farm")
+	if farm == null:
+		return false
+	for child in farm.get_children():
+		if child is Player and child.get_multiplayer_authority() != 1:
 			return true
 	return false
 
