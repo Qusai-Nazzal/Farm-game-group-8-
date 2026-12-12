@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/buttons/button_disabled.png" id="7_btnd"]
 [ext_resource type="Texture2D" path="res://assets/ui/slots/slot.png" id="8_slot"]
 [ext_resource type="Texture2D" path="res://assets/ui/slots/slot_selected.png" id="9_slots"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/coin.png" id="10_coin"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_panel"]
 content_margin_left = 6.0
@@ -173,6 +174,11 @@ LineEdit/font_sizes/font_size = 16
 LineEdit/fonts/font = ExtResource("1_o4lc6")
 LineEdit/styles/normal = SubResource("StyleBoxTexture_lineedit")
 LineEdit/styles/focus = SubResource("StyleBoxFlat_focus")
+Slider/styles/slider = SubResource("StyleBoxTexture_slot")
+Slider/styles/grabber_area = SubResource("StyleBoxTexture_btnn")
+Slider/styles/grabber_area_highlight = SubResource("StyleBoxTexture_btnh")
+Slider/styles/grabber_area_disabled = SubResource("StyleBoxTexture_btnd")
+Slider/icons/grabber = ExtResource("10_coin")
 MarginContainer/constants/margin_bottom = 8
 MarginContainer/constants/margin_left = 8
 MarginContainer/constants/margin_right = 8

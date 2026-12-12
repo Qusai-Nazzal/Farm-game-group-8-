@@ -3,6 +3,7 @@
 [ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="1_uort0"]
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="2_v3gjy"]
 [ext_resource type="PackedScene" path="res://scenes/ui/SettingsPanel.tscn" id="3_setpnl"]
+[ext_resource type="Script" path="res://scripts/audio/audio_director.gd" id="6_audio"]
 [ext_resource type="Texture2D" path="res://assets/ui/menu_backdrop.png" id="4_bkdrop"]
 [ext_resource type="Texture2D" path="res://assets/ui/cloud.png" id="5_cloud"]
 
@@ -255,3 +256,6 @@ layout_mode = 2
 theme_type_variation = &"Caption"
 horizontal_alignment = 1
 autowrap_mode = 2
+
+[node name="AudioDirector" type="Node" parent="."]
+script = ExtResource("6_audio")
