@@ -9,18 +9,37 @@ signal talk_requested
 const INTERACT_RANGE := 44.0
 
 var _connected_player: Node
+var _t: float = 0.0
+var _service: Node
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _prompt: Node2D = $PromptMarker
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_t += delta
 	if _sprite != null:
-		_sprite.position.y = -8.0 + sin(Time.get_ticks_msec() / 1000.0 * 2.2) * 1.2
+		_sprite.position.y = -10.0 + sin(Time.get_ticks_msec() / 1000.0 * 2.2) * 1.2
+		var talking := _is_dialogue_open()
+		if talking and _sprite.animation != &"talk":
+			_sprite.play(&"talk")
+		elif not talking and _sprite.animation != &"idle":
+			_sprite.play(&"idle")
+	if _prompt != null and _prompt.visible:
+		_prompt.position.y = -30.0 + sin(_t * 4.0) * 1.5
+
+func _is_dialogue_open() -> bool:
+	if _service == null and get_parent() != null:
+		_service = get_parent().get_node_or_null("OliverService")
+	return _service != null and _service.has_method("is_conversation_open") and bool(_service.call("is_conversation_open"))
 
 func _physics_process(_delta: float) -> void:
 	var local_player := _resolve_local_player()
 	_ensure_signal_connected(local_player)
-	_prompt.visible = local_player != null and _is_local_player_near(local_player)
+	var near_player := local_player != null and _is_local_player_near(local_player)
+	_prompt.visible = near_player
+	if near_player and _prompt is Polygon2D:
+		var talkable := _is_facing_local_player(local_player)
+		(_prompt as Polygon2D).color = Color(0.95, 0.75, 0.25) if talkable else Color(0.85, 0.82, 0.7)
 
 func _resolve_local_player() -> Node:
 	if not is_inside_tree():

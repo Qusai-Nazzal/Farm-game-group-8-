@@ -9,6 +9,12 @@ signal user_closed_dialogue
 @onready var _send_button: Button = %SendButton
 @onready var _close_button: Button = %CloseButton
 @onready var _thinking_label: Label = %ThinkingLabel
+@onready var _status_label: Label = %StatusLabel
+@onready var _panel: PanelContainer = $Root/Panel
+
+var _service: Node
+var _fade_tween: Tween
+var _status_tween: Tween
 
 func _ready() -> void:
 	visible = false
@@ -18,7 +24,8 @@ func _ready() -> void:
 		_close_button.pressed.connect(_on_close_pressed)
 	if _input_line != null and not _input_line.text_submitted.is_connected(_on_input_submitted):
 		_input_line.text_submitted.connect(_on_input_submitted)
-	var service := get_parent()
+	_service = get_parent()
+	var service := _service
 	if service != null and service.has_signal("message_appended"):
 		var callable := Callable(self, "_on_message_appended")
 		if not service.is_connected("message_appended", callable):
@@ -30,6 +37,12 @@ func _ready() -> void:
 
 func open_dialogue() -> void:
 	visible = true
+	if _panel != null:
+		if _fade_tween != null and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_panel.modulate.a = 0.0
+		_fade_tween = create_tween()
+		_fade_tween.tween_property(_panel, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if _input_line != null:
 		_input_line.grab_focus()
 
@@ -40,7 +53,14 @@ func close_dialogue() -> void:
 		if _input_line.has_focus():
 			_input_line.release_focus()
 		_input_line.text = ""
-	visible = false
+	if _panel != null and is_inside_tree():
+		if _fade_tween != null and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_fade_tween = create_tween()
+		_fade_tween.tween_property(_panel, "modulate:a", 0.0, 0.12)
+		_fade_tween.tween_callback(func() -> void: visible = false)
+	else:
+		visible = false
 
 func reset_history(entries: Array) -> void:
 	if _history_label == null:
@@ -54,7 +74,7 @@ func append_message(role: String, text: String) -> void:
 		return
 	var escaped := text.replace("[", "\\[")
 	if role == "oliver":
-		_history_label.append_text("[color=#ffcf87]Oliver:[/color] " + escaped + "\n\n")
+		_history_label.append_text("[color=#a8742c]Oliver:[/color] " + escaped + "\n\n")
 	else:
 		_history_label.append_text("[color=#9fd8ff]You:[/color] " + escaped + "\n\n")
 
@@ -64,6 +84,36 @@ func _on_message_appended(role: String, text: String) -> void:
 func _on_generation_state_changed(busy: bool) -> void:
 	if _thinking_label != null:
 		_thinking_label.visible = busy
+	if busy:
+		if _status_label != null:
+			_status_label.visible = false
+	else:
+		_update_status_note()
+
+func _update_status_note() -> void:
+	if _status_label == null or _service == null:
+		return
+	# Clients never load the model; the host's generation state drives
+	# their thinking label, and no offline note applies to them.
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+		return
+	if not _service.has_method("is_model_available") or bool(_service.call("is_model_available")):
+		return
+	var loading := _service.has_method("is_model_loading") and bool(_service.call("is_model_loading"))
+	_show_status("Oliver is warming up..." if loading else "Offline - Oliver answers from memory")
+
+func _show_status(text: String) -> void:
+	if _status_label == null:
+		return
+	_status_label.text = text
+	_status_label.visible = true
+	_status_label.modulate.a = 1.0
+	if _status_tween != null and _status_tween.is_valid():
+		_status_tween.kill()
+	_status_tween = create_tween()
+	_status_tween.tween_interval(2.2)
+	_status_tween.tween_property(_status_label, "modulate:a", 0.0, 0.4)
+	_status_tween.tween_callback(func() -> void: _status_label.visible = false)
 
 func _on_send_pressed() -> void:
 	_handle_submit()

@@ -1,21 +1,40 @@
 [gd_scene format=3]
 
-[ext_resource type="Texture2D" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/oliver_sheet.png" id="1_tex"]
 [ext_resource type="Script" path="res://scripts/npc/farmer_oliver.gd" id="2_script"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_oliver"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_oliver_down"]
 atlas = ExtResource("1_tex")
-region = Rect2(0, 144, 16, 16)
+region = Rect2(0, 0, 16, 24)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oliver_side"]
+atlas = ExtResource("1_tex")
+region = Rect2(32, 0, 16, 24)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oliver_walk"]
+atlas = ExtResource("1_tex")
+region = Rect2(48, 0, 16, 24)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_oliver"]
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_oliver")
+"texture": SubResource("AtlasTexture_oliver_down")
 }],
 "loop": 1,
 "name": &"idle",
 "speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oliver_side")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oliver_walk")
+}],
+"loop": 1,
+"name": &"talk",
+"speed": 6.0
 }]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_oliver"]
@@ -34,8 +53,7 @@ polygon = PackedVector2Array(-6, 0, -3, 2, 3, 2, 6, 0, 3, -2, -3, -2)
 antialiased = false
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
-modulate = Color(1.15, 1.05, 0.85, 1)
-position = Vector2(0, -8)
+position = Vector2(0, -10)
 sprite_frames = SubResource("SpriteFrames_oliver")
 animation = &"idle"
 

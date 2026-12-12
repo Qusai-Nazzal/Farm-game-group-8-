@@ -135,6 +135,7 @@ func submit_message(text: String) -> void:
 	else:
 		_start_model_load()
 		_append_message("oliver", _respond(trimmed))
+		generation_state_changed.emit(false)
 	_turn_index += 1
 
 func _start_model_load() -> void:
@@ -443,6 +444,13 @@ func close_conversation() -> void:
 
 func is_conversation_open() -> bool:
 	return _is_open
+
+## Read-only presentation state for the dialogue panel (no behaviour change).
+func is_model_available() -> bool:
+	return _model_ready
+
+func is_model_loading() -> bool:
+	return _model_loading
 
 func get_history() -> Array:
 	return _history.duplicate()

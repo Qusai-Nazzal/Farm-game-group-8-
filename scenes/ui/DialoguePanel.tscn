@@ -2,22 +2,23 @@
 
 [ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="1_theme"]
 [ext_resource type="Script" path="res://scripts/ui/oliver_dialogue_panel.gd" id="2_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/panels/dialogue_panel.png" id="3_dlgtex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/oliver_sheet.png" id="4_oliver"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_input"]
-content_margin_left = 16.0
-content_margin_top = 4.0
-content_margin_right = 10.0
-content_margin_bottom = 4.0
-bg_color = Color(0.35, 0.32, 0.28, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.8980392, 0.72156864, 0.3019608, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_dialogue"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+texture = ExtResource("3_dlgtex")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
+atlas = ExtResource("4_oliver")
+region = Rect2(0, 0, 16, 14)
 
 [node name="DialoguePanel" type="CanvasLayer"]
 layer = 15
@@ -44,11 +45,11 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -190.0
-offset_top = -130.0
-offset_right = 190.0
-offset_bottom = 130.0
-theme_type_variation = &"Card"
+offset_left = -200.0
+offset_top = -150.0
+offset_right = 200.0
+offset_bottom = 150.0
+theme_override_styles/panel = SubResource("StyleBoxTexture_dialogue")
 
 [node name="Margin" type="MarginContainer" parent="Root/Panel"]
 layout_mode = 2
@@ -57,19 +58,35 @@ mouse_filter = 2
 [node name="Body" type="VBoxContainer" parent="Root/Panel/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
-[node name="TitleLabel" type="Label" parent="Root/Panel/Margin/Body"]
+[node name="TopRow" type="HBoxContainer" parent="Root/Panel/Margin/Body"]
 layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="PortraitRect" type="TextureRect" parent="Root/Panel/Margin/Body/TopRow"]
+custom_minimum_size = Vector2(44, 44)
+layout_mode = 2
+mouse_filter = 2
+texture = SubResource("AtlasTexture_portrait")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Root/Panel/Margin/Body/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
 theme_type_variation = &"Heading"
 text = "Farmer Oliver"
-horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="HistoryLabel" type="RichTextLabel" parent="Root/Panel/Margin/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(340, 110)
+custom_minimum_size = Vector2(340, 80)
 layout_mode = 2
 size_flags_vertical = 3
+mouse_filter = 2
 bbcode_enabled = true
 scroll_following = true
 
@@ -77,8 +94,17 @@ scroll_following = true
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+mouse_filter = 2
 theme_type_variation = &"Caption"
 text = "Oliver is thinking..."
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="Root/Panel/Margin/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"Caption"
 horizontal_alignment = 1
 
 [node name="InputRow" type="HBoxContainer" parent="Root/Panel/Margin/Body"]
@@ -89,10 +115,6 @@ theme_override_constants/separation = 8
 [node name="InputLine" type="LineEdit" parent="Root/Panel/Margin/Body/InputRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 36)
-theme_override_font_sizes/font_size = 13
-theme_override_styles/normal = SubResource("StyleBoxFlat_input")
-theme_override_styles/focus = SubResource("StyleBoxFlat_input")
-theme_override_styles/read_only = SubResource("StyleBoxFlat_input")
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 1
@@ -100,21 +122,22 @@ placeholder_text = "Say something..."
 
 [node name="SendButton" type="Button" parent="Root/Panel/Margin/Body/InputRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 36)
+custom_minimum_size = Vector2(76, 36)
 layout_mode = 2
-focus_mode = 0
+focus_mode = 2
 text = "Send"
 
 [node name="HintLabel" type="Label" parent="Root/Panel/Margin/Body"]
 layout_mode = 2
+mouse_filter = 2
 theme_type_variation = &"Caption"
 text = "Enter to send  |  Esc to close"
 horizontal_alignment = 1
 
 [node name="CloseButton" type="Button" parent="Root/Panel/Margin/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 40)
+custom_minimum_size = Vector2(220, 32)
 layout_mode = 2
 size_flags_horizontal = 4
-focus_mode = 0
+focus_mode = 2
 text = "Close"
