@@ -1271,6 +1271,47 @@ func _sway_of(src: Image) -> Image:
 	out.blit_rect(src, Rect2i(0, 2, 15, 9), Vector2i(1, 2))
 	return out
 
+func _make_effects() -> void:
+	# dirt burst: mound of soil pixels with stray specks above
+	var dirt := _img(16, 16)
+	_blob(dirt, 8, 13, 5, C("#8A5A33"))
+	_blob(dirt, 6, 12, 3, C("#A9764A"))
+	_speckle(dirt, Rect2i(2, 6, 12, 10), [C("#744A28"), C("#B0814E"), C("#5F3D22")], 22, 1101)
+	for p in [Vector2i(4, 4), Vector2i(11, 3), Vector2i(8, 6), Vector2i(13, 7)]:
+		_px(dirt, p.x, p.y, C("#8A5A33"))
+	_save(dirt, "assets/sprites/environment/fx_dirt.png")
+	# sparkle: 4-point star, white core
+	var spark := _img(8, 8)
+	_map(spark, [
+		"...XX...",
+		"...XX...",
+		".X.XX.X.",
+		"..XWWX..",
+		"..XWWX..",
+		".X.XX.X.",
+		"...XX...",
+		"...XX...",
+	], {"X": C("#FFC93C"), "W": C("#FFFDF5")}, 0, 0)
+	_save(spark, "assets/sprites/environment/fx_sparkle.png")
+	# droplet: teardrop
+	var drop := _img(6, 10)
+	for y in 10:
+		var half := 0.0
+		if y == 0:
+			half = 0.5
+		elif y == 1:
+			half = 1.0
+		elif y <= 5:
+			half = 1.5
+		elif y <= 8:
+			half = 2.0
+		else:
+			half = 1.0
+		for x in range(int(3.0 - half), int(3.0 + half) + 1):
+			_px(drop, x, y, C("#7FC4D8"))
+	_px(drop, 2, 5, C("#EAF7FF"))
+	_save(drop, "assets/sprites/environment/fx_droplet.png")
+
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
 	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
@@ -1289,5 +1330,6 @@ func _init() -> void:
 	_farmer_anim_sheet()
 	_oliver_anim_sheet()
 	_butterfly_sheet()
+	_make_effects()
 	print("ART-GENERATION-DONE")
 	quit()

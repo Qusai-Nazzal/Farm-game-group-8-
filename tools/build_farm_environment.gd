@@ -176,6 +176,13 @@ func _ready() -> void:
 		bf.set_script(butterfly_script)
 		farm.add_child(bf)
 		bf.owner = farm
+	# pooled action-effects node (Slice 7.9; signal-driven, no gameplay state)
+	if farm.get_node_or_null("ActionEffects") == null:
+		var fx := Node2D.new()
+		fx.name = "ActionEffects"
+		fx.set_script(load("res://scripts/visual/action_effects.gd") as GDScript)
+		farm.add_child(fx)
+		fx.owner = farm
 	# warm golden-hour grade for the world layer (HUD layer unaffected)
 	if farm.get_node_or_null("GoldenGrade") == null:
 		var grade := CanvasModulate.new()

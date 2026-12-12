@@ -23,6 +23,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/environment/tree.png" id="21_3kw2o"]
 [ext_resource type="Texture2D" path="res://assets/sprites/environment/butterfly.png" id="22_txx04"]
 [ext_resource type="Script" path="res://scripts/visual/butterfly.gd" id="23_opj5y"]
+[ext_resource type="Script" path="res://scripts/visual/action_effects.gd" id="24_opj5y"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_4btud"]
 atlas = ExtResource("22_txx04")
@@ -140,3 +141,7 @@ texture_filter = 1
 position = Vector2(470, 130)
 texture = SubResource("AtlasTexture_tffeo")
 script = ExtResource("23_opj5y")
+
+[node name="ActionEffects" type="Node2D" parent="." unique_id=408092485]
+z_index = 5
+script = ExtResource("24_opj5y")
