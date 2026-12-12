@@ -74,9 +74,15 @@ func _on_continue_pressed() -> void:
 		_continue_button.disabled = true
 
 	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+		if not GameManager.session_ready:
+			_confirming = false
+			if _continue_button != null:
+				_continue_button.disabled = false
+			_set_feedback("Still connecting...")
+			return
 		var client_cycle := _get_day_cycle()
 		if client_cycle != null:
-			client_cycle.rpc_id(1, "request_advance_day", _snapshot_day)
+			client_cycle.rpc_id(1, "request_advance_day", _snapshot_day, GameManager.session_token)
 		return
 
 	var cycle := _get_day_cycle()

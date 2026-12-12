@@ -14,8 +14,6 @@ var _farming_manager: FarmingManager
 
 func _ready() -> void:
 	_connect_farming_manager()
-	if _is_client_replica():
-		rpc_id(1, "request_objective_sync")
 
 func get_progress() -> int:
 	return _progress
@@ -116,15 +114,6 @@ func _on_crop_harvested(_cell: Vector2i, crop_id: StringName, _yield_item_id: St
 		_completed = true
 		_attempt_reward_grant()
 		_broadcast_objective_state()
-
-@rpc("any_peer", "call_remote")
-func request_objective_sync() -> void:
-	if not multiplayer.is_server():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if sender <= 0:
-		return
-	rpc_id(sender, "_receive_objective_snapshot", get_snapshot())
 
 @rpc("authority", "call_remote")
 func _receive_objective_snapshot(snapshot: Dictionary) -> void:

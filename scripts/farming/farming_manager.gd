@@ -37,6 +37,9 @@ const ACTION_HARVEST := &"harvest"
 const ACTION_BUY := &"buy"
 const ACTION_SELL := &"sell"
 const INVALID_CELL := Vector2i(-999, -999)
+const SYNC_VERSION := 1
+const SYNC_TIMEOUT_SECONDS := 10.0
+const HOST_SYNC_TIMEOUT_SECONDS := 15.0
 
 @export var grid_path: NodePath = NodePath("../FarmGrid")
 @export var economy_path: NodePath = NodePath("../EconomyManager")
@@ -45,13 +48,25 @@ var _grid: FarmGrid
 var _economy: EconomyManager
 var _remote_action_context: bool = false
 var _remote_sender_id: int = 0
+var _syncing_peers: Dictionary = {}
+var _ready_peers: Dictionary = {}
+var _sync_timers: Dictionary = {}
+var _sync_timeout_timer: Timer
 
 func _ready() -> void:
 	_resolve_dependencies()
 	if _grid != null and not _grid.cell_changed.is_connected(_on_grid_cell_changed):
 		_grid.cell_changed.connect(_on_grid_cell_changed)
+	if multiplayer.is_server() and not multiplayer.peer_disconnected.is_connected(_on_peer_disconnected_cleanup):
+		multiplayer.peer_disconnected.connect(_on_peer_disconnected_cleanup)
 	if _is_client_replica():
-		rpc_id(1, "request_grid_snapshot")
+		_show_sync_feedback("Syncing with host...")
+		rpc_id(1, "request_initial_sync")
+		_sync_timeout_timer = Timer.new()
+		_sync_timeout_timer.one_shot = true
+		_sync_timeout_timer.timeout.connect(_on_sync_timeout)
+		add_child(_sync_timeout_timer)
+		_sync_timeout_timer.start(SYNC_TIMEOUT_SECONDS)
 
 func get_grid() -> FarmGrid:
 	return _resolve_grid()
@@ -283,6 +298,8 @@ func request_harvest() -> void:
 func request_select_slot(slot_index: int) -> void:
 	if not multiplayer.is_server():
 		return
+	if not _ready_peers.has(multiplayer.get_remote_sender_id()):
+		return
 	var actor := _resolve_sender_player(multiplayer.get_remote_sender_id())
 	if actor == null:
 		return
@@ -303,7 +320,7 @@ func request_sell(item_id: StringName, quantity: int) -> void:
 	_run_authoritative_transaction(multiplayer.get_remote_sender_id(), false, item_id, quantity)
 
 func _run_authoritative_transaction(sender: int, is_buy: bool, item_id: StringName, quantity: int) -> void:
-	if sender <= 0:
+	if sender <= 0 or not _ready_peers.has(sender):
 		return
 	var actor := _resolve_sender_player(sender)
 	if actor == null:
@@ -324,20 +341,243 @@ func _run_authoritative_transaction(sender: int, is_buy: bool, item_id: StringNa
 		rpc_id(sender, "_receive_inventory_snapshot", inventory.get_snapshot())
 
 @rpc("any_peer", "call_remote")
-func request_grid_snapshot() -> void:
+func request_initial_sync() -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	if sender <= 0 or _grid == null:
+	if sender <= 0 or _syncing_peers.has(sender) or _ready_peers.has(sender):
 		return
-	rpc_id(sender, "_receive_grid_snapshot", _grid.get_snapshot())
+	var actor := _resolve_sender_player(sender)
+	if actor == null:
+		return
+	var inventory := _resolve_inventory(actor, null)
+	if inventory == null or _session_token() == 0:
+		return
+	_syncing_peers[sender] = _session_token()
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.timeout.connect(_on_host_sync_timeout.bind(sender))
+	add_child(timer)
+	timer.start(HOST_SYNC_TIMEOUT_SECONDS)
+	_sync_timers[sender] = timer
+	rpc_id(sender, "_receive_initial_sync", _build_initial_bundle(actor, inventory))
 
 @rpc("authority", "call_remote")
-func _receive_grid_snapshot(snapshot: Dictionary) -> void:
+func _receive_initial_sync(bundle: Dictionary) -> void:
 	if multiplayer.is_server():
 		return
-	if _grid != null and _grid.validate_snapshot(snapshot):
-		_grid.load_snapshot(snapshot)
+	var game_manager := _game_manager_node()
+	if game_manager == null or bool(game_manager.get("session_ready")):
+		return
+	if not _validate_initial_bundle(bundle):
+		_fail_initial_sync("Could not sync with host")
+		return
+	var economy := _find_sibling("EconomyManager")
+	var day_cycle := _find_sibling("DayCycleManager")
+	var objective := _find_sibling("ObjectiveManager")
+	var daily := _find_sibling("DaySummaryManager")
+	_grid.load_snapshot(bundle["farm_grid"])
+	if economy != null:
+		economy.call("load_snapshot", {"money": bundle["money"]})
+	if day_cycle != null:
+		day_cycle.call("load_snapshot", bundle["day_cycle"])
+	if objective != null:
+		objective.call("load_snapshot", bundle["objective"])
+	if daily != null:
+		daily.call("load_snapshot", bundle["day_summary"])
+	var local_player: Node = game_manager.call("get_local_player")
+	if local_player != null:
+		var inventory := local_player.get_node_or_null("PlayerInventory") as PlayerInventory
+		if inventory != null:
+			inventory.load_snapshot(bundle["inventory"])
+	_apply_players_state(bundle["players"] as Array)
+	game_manager.set("session_token", int(bundle["token"]))
+	game_manager.set("session_ready", true)
+	if _sync_timeout_timer != null:
+		_sync_timeout_timer.stop()
+	rpc_id(1, "_complete_initial_sync", int(bundle["token"]))
+	_show_sync_feedback("Connected to host")
+
+@rpc("any_peer", "call_remote")
+func _complete_initial_sync(token: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not _syncing_peers.has(sender):
+		return
+	if int(_syncing_peers[sender]) != token or token != _session_token():
+		return
+	_syncing_peers.erase(sender)
+	_ready_peers[sender] = true
+	var timer: Timer = _sync_timers.get(sender)
+	if timer != null:
+		timer.stop()
+		timer.queue_free()
+		_sync_timers.erase(sender)
+
+func _on_peer_disconnected_cleanup(peer_id: int) -> void:
+	_syncing_peers.erase(peer_id)
+	_ready_peers.erase(peer_id)
+	var timer: Timer = _sync_timers.get(peer_id)
+	if timer != null:
+		timer.stop()
+		timer.queue_free()
+		_sync_timers.erase(peer_id)
+
+func _on_host_sync_timeout(peer_id: int) -> void:
+	_syncing_peers.erase(peer_id)
+	_sync_timers.erase(peer_id)
+	if multiplayer.is_server():
+		multiplayer.disconnect_peer(peer_id)
+
+func _on_sync_timeout() -> void:
+	var game_manager := _game_manager_node()
+	if game_manager == null or bool(game_manager.get("session_ready")):
+		return
+	_fail_initial_sync("Sync timed out")
+
+func _fail_initial_sync(message: String) -> void:
+	var game_manager := _game_manager_node()
+	if game_manager != null:
+		game_manager.set("menu_feedback_message", message)
+		game_manager.call("disconnect_network")
+	var result := get_tree().change_scene_to_file("res://scenes/main/MainMenu.tscn")
+	if result != OK:
+		push_error("FarmingManager failed to return to MainMenu after sync failure: %s" % result)
+
+func _build_initial_bundle(actor: Node, inventory: PlayerInventory) -> Dictionary:
+	var economy := _find_sibling("EconomyManager")
+	var day_cycle := _find_sibling("DayCycleManager")
+	var objective := _find_sibling("ObjectiveManager")
+	var daily := _find_sibling("DaySummaryManager")
+	return {
+		"version": SYNC_VERSION,
+		"token": _session_token(),
+		"farm_grid": _grid.get_snapshot(),
+		"money": int(economy.call("get_money")) if economy != null else 0,
+		"day_cycle": day_cycle.call("get_snapshot") if day_cycle != null else {},
+		"objective": objective.call("get_snapshot") if objective != null else {},
+		"day_summary": daily.call("get_snapshot") if daily != null else {},
+		"inventory": inventory.get_snapshot(),
+		"players": _players_state_snapshot(),
+	}
+
+func _players_state_snapshot() -> Array:
+	var result: Array = []
+	var farm := get_parent()
+	if farm == null:
+		return result
+	for child in farm.get_children():
+		if child is Player:
+			result.append({
+				"peer_id": child.get_multiplayer_authority(),
+				"name": str(child.name),
+				"position": [(child as Node2D).global_position.x, (child as Node2D).global_position.y],
+				"facing": str(child.call("get_facing")),
+			})
+	return result
+
+func _validate_initial_bundle(bundle) -> bool:
+	if not (bundle is Dictionary):
+		return false
+	if int(bundle.get("version", -1)) != SYNC_VERSION:
+		return false
+	if int(bundle.get("token", 0)) == 0:
+		return false
+	if _grid == null or not _grid.validate_snapshot(bundle.get("farm_grid")):
+		return false
+	var money_value = bundle.get("money", -1)
+	var money_ok: bool = (money_value is int and money_value >= 0) or (money_value is float and is_finite(money_value) and money_value == floor(money_value) and money_value >= 0)
+	if not money_ok:
+		return false
+	var day_cycle := _find_sibling("DayCycleManager")
+	if day_cycle == null or not bool(day_cycle.call("validate_snapshot", bundle.get("day_cycle"))):
+		return false
+	var objective := _find_sibling("ObjectiveManager")
+	if objective == null or not bool(objective.call("validate_snapshot", bundle.get("objective"))):
+		return false
+	var daily := _find_sibling("DaySummaryManager")
+	if daily == null or not bool(daily.call("validate_snapshot", bundle.get("day_summary"))):
+		return false
+	var game_manager := _game_manager_node()
+	if game_manager == null:
+		return false
+	var local_player: Node = game_manager.call("get_local_player")
+	if local_player == null:
+		return false
+	var inventory := local_player.get_node_or_null("PlayerInventory") as PlayerInventory
+	if inventory == null or not inventory.validate_snapshot(bundle.get("inventory")):
+		return false
+	var players = bundle.get("players")
+	if not (players is Array):
+		return false
+	for entry in players:
+		if not _is_valid_player_state(entry):
+			return false
+	return true
+
+func _is_valid_player_state(entry) -> bool:
+	if not (entry is Dictionary):
+		return false
+	if int(entry.get("peer_id", 0)) <= 0:
+		return false
+	var position = entry.get("position")
+	if not (position is Array) or position.size() != 2:
+		return false
+	if not (position[0] is int or position[0] is float) or not (position[1] is int or position[1] is float):
+		return false
+	if not is_finite(float(position[0])) or not is_finite(float(position[1])):
+		return false
+	if float(position[0]) < 0.0 or float(position[0]) > 640.0 or float(position[1]) < 0.0 or float(position[1]) > 368.0:
+		return false
+	var facing := str(entry.get("facing", ""))
+	return facing == "down" or facing == "up" or facing == "left" or facing == "right"
+
+func _apply_players_state(players: Array) -> void:
+	var farm := get_parent()
+	if farm == null:
+		return
+	for entry in players:
+		if not (entry is Dictionary):
+			continue
+		var node := farm.get_node_or_null(_player_name_for_peer(int(entry.get("peer_id", 0)))) as Node2D
+		if node == null:
+			continue
+		var position: Array = entry.get("position", [])
+		if position.size() == 2:
+			node.global_position = Vector2(float(position[0]), float(position[1]))
+		node.set("_facing", StringName(str(entry.get("facing", "down"))))
+
+func _player_name_for_peer(peer_id: int) -> String:
+	return "Player" if peer_id == 1 else "Player_%d" % peer_id
+
+func _find_sibling(node_name: String) -> Node:
+	if not is_inside_tree():
+		return null
+	var farm := get_parent()
+	if farm == null:
+		return null
+	return farm.get_node_or_null(node_name)
+
+func _game_manager_node() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_tree().root.get_node_or_null("GameManager")
+
+func _session_token() -> int:
+	var game_manager := _game_manager_node()
+	if game_manager == null:
+		return 0
+	return int(game_manager.get("session_token"))
+
+func _show_sync_feedback(text: String) -> void:
+	if not is_inside_tree():
+		return
+	var farm := get_parent()
+	var main_node := farm.get_parent() if farm != null else null
+	var hud := main_node.get_node_or_null("HUD") if main_node != null else null
+	if hud != null and hud.has_method("_show_feedback"):
+		hud.call("_show_feedback", text)
 
 @rpc("authority", "call_remote")
 func _receive_cell_state(cell: Vector2i, data: Dictionary) -> void:
@@ -373,7 +613,7 @@ func _receive_action_failed(action: StringName, cell: Vector2i, reason: int) -> 
 	action_failed.emit(action, cell, reason)
 
 func _run_authoritative_action(sender: int, use_selected: bool) -> void:
-	if sender <= 0:
+	if sender <= 0 or not _ready_peers.has(sender):
 		return
 	var actor := _resolve_sender_player(sender)
 	if actor == null:

@@ -21,6 +21,15 @@ enum GameMode {
 
 var current_mode: GameMode = GameMode.SINGLE_PLAYER
 
+## Host-generated per-session token (0 = no live session). Clients adopt it
+## from the initial-sync bundle and echo it back in the readiness ack and
+## day-advance requests; stale tokens from previous sessions are rejected.
+var session_token: int = 0
+
+## Client-side readiness: true only after a complete, validated initial
+## sync has been applied. Host/single-player are always gameplay-ready.
+var session_ready: bool = false
+
 ## Set by MainMenu Continue; consumed (and cleared) by SaveService when the
 ## gameplay scene becomes ready, so the menu never touches gameplay nodes.
 var pending_load: bool = false
@@ -52,6 +61,10 @@ func start_host() -> Error:
 		return err
 	multiplayer.multiplayer_peer = peer
 	current_mode = GameMode.COOP_HOST
+	session_token = randi()
+	while session_token == 0:
+		session_token = randi()
+	session_ready = false
 	return OK
 
 func start_client(address: String) -> Error:
@@ -67,6 +80,8 @@ func start_client(address: String) -> Error:
 		return err
 	multiplayer.multiplayer_peer = peer
 	current_mode = GameMode.COOP_CLIENT
+	session_token = 0
+	session_ready = false
 	return OK
 
 func disconnect_network() -> void:
@@ -83,6 +98,11 @@ func _reset_peer_to_offline() -> void:
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	current_mode = GameMode.SINGLE_PLAYER
 	pending_load = false
+	session_token = 0
+	session_ready = false
+
+func is_gameplay_ready() -> bool:
+	return current_mode != GameMode.COOP_CLIENT or session_ready
 
 func _on_peer_connected(peer_id: int) -> void:
 	_emit_bus_signal("player_connected", peer_id)

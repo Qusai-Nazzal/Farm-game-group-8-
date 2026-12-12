@@ -25,6 +25,8 @@ func _ready() -> void:
 func open_panel() -> void:
 	if visible or _is_day_summary_open() or _is_pause_open():
 		return
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT and not GameManager.session_ready:
+		return
 	refresh_inventory()
 	visible = true
 	_set_player_input_enabled(false)

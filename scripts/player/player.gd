@@ -36,6 +36,12 @@ func _ready() -> void:
 	if is_multiplayer_authority():
 		add_to_group(&"local_player")
 
+func _is_session_ready() -> bool:
+	var game_manager := get_tree().root.get_node_or_null("GameManager") if is_inside_tree() else null
+	if game_manager == null:
+		return true
+	return bool(game_manager.call("is_gameplay_ready"))
+
 func _game_mode() -> int:
 	if not is_inside_tree():
 		return 0
@@ -61,6 +67,10 @@ func _physics_process(delta: float) -> void:
 	if not is_multiplayer_authority():
 		_update_animation()
 		return
+	if not _is_session_ready():
+		velocity = velocity.move_toward(Vector2.ZERO, deceleration * delta)
+		_update_animation()
+		return
 	var input_vector := _read_movement_input() if input_enabled else Vector2.ZERO
 	input_vector = input_vector.limit_length(1.0)
 
@@ -75,6 +85,8 @@ func _physics_process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
+		return
+	if not _is_session_ready():
 		return
 	if not input_enabled:
 		return

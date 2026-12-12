@@ -12,8 +12,6 @@ var _farming_manager: FarmingManager
 
 func _ready() -> void:
 	_connect_farming_manager()
-	if _is_client_replica():
-		rpc_id(1, "request_daily_sync")
 
 func get_daily_harvest_count() -> int:
 	return _harvests_today
@@ -66,15 +64,6 @@ func _on_item_sold(_item_id: StringName, _quantity: int, total_price: int) -> vo
 	_sales_income_today += maxi(0, total_price)
 	daily_counters_changed.emit(_harvests_today, _sales_income_today)
 	_broadcast_daily_state()
-
-@rpc("any_peer", "call_remote")
-func request_daily_sync() -> void:
-	if not multiplayer.is_server():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if sender <= 0:
-		return
-	rpc_id(sender, "_receive_daily_snapshot", get_snapshot())
 
 @rpc("authority", "call_remote")
 func _receive_daily_snapshot(snapshot: Dictionary) -> void:

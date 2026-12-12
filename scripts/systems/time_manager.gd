@@ -23,8 +23,6 @@ var _day_summary_manager: Node
 func _ready() -> void:
 	_day = maxi(1, starting_day)
 	_minutes_since_midnight = clampi(starting_minutes, 0, 1439)
-	if _is_client_replica():
-		rpc_id(1, "request_day_sync")
 
 func get_day() -> int:
 	return _day
@@ -87,15 +85,6 @@ func advance_to_next_day() -> bool:
 	_emit_signalbus_day_time()
 	return true
 
-@rpc("any_peer", "call_remote")
-func request_day_sync() -> void:
-	if not multiplayer.is_server():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if not _sender_is_spawned_player(sender):
-		return
-	rpc_id(sender, "_receive_day_snapshot", get_snapshot())
-
 @rpc("authority", "call_remote")
 func _receive_day_snapshot(snapshot: Dictionary) -> void:
 	if multiplayer.is_server():
@@ -103,10 +92,12 @@ func _receive_day_snapshot(snapshot: Dictionary) -> void:
 	load_snapshot(snapshot)
 
 @rpc("any_peer", "call_remote")
-func request_advance_day(viewed_day: int) -> void:
+func request_advance_day(viewed_day: int, token: int) -> void:
 	if not multiplayer.is_server():
 		return
 	if not _sender_is_spawned_player(multiplayer.get_remote_sender_id()):
+		return
+	if token == 0 or token != _session_token():
 		return
 	if viewed_day != _day:
 		return
@@ -126,6 +117,18 @@ func _sender_is_spawned_player(sender: int) -> bool:
 func _is_client_replica() -> bool:
 	return _game_mode() == 2
 
+func _is_session_ready() -> bool:
+	var game_manager := get_tree().root.get_node_or_null("GameManager") if is_inside_tree() else null
+	if game_manager == null:
+		return true
+	return bool(game_manager.call("is_gameplay_ready"))
+
+func _session_token() -> int:
+	var game_manager := get_tree().root.get_node_or_null("GameManager") if is_inside_tree() else null
+	if game_manager == null:
+		return 0
+	return int(game_manager.get("session_token"))
+
 func _is_coop_host() -> bool:
 	return _game_mode() == 1
 
@@ -138,7 +141,7 @@ func _game_mode() -> int:
 	return int(game_manager.get("current_mode"))
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _is_advancing:
+	if _is_advancing or not _is_session_ready():
 		return
 	if not event.is_action_pressed(end_day_action):
 		return

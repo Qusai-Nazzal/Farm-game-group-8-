@@ -11,8 +11,6 @@ var _money: int = DEFAULT_STARTING_MONEY
 
 func _ready() -> void:
 	_money = maxi(0, starting_money)
-	if _is_client_replica():
-		rpc_id(1, "request_money_sync")
 
 func get_money() -> int:
 	return _money
@@ -76,15 +74,6 @@ func _emit_money_changed() -> void:
 			signal_bus.emit_signal("money_changed", _money)
 	if _is_coop_host():
 		rpc("_receive_money", _money)
-
-@rpc("any_peer", "call_remote")
-func request_money_sync() -> void:
-	if not multiplayer.is_server():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if sender <= 0:
-		return
-	rpc_id(sender, "_receive_money", _money)
 
 @rpc("authority", "call_remote")
 func _receive_money(amount: int) -> void:
