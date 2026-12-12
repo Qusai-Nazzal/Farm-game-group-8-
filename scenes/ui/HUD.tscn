@@ -4,6 +4,8 @@
 [ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_6ll6g"]
 [ext_resource type="PackedScene" path="res://scenes/items/InventorySlot.tscn" id="3_ig75s"]
 [ext_resource type="Script" path="res://scripts/items/inventory_slot.gd" id="4_4ed8p"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/coin.png" id="5_coin"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/daypart_morning.png" id="6_daypart"]
 
 [node name="HUD" type="CanvasLayer" unique_id=721609938]
 layer = 10
@@ -19,57 +21,70 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2_6ll6g")
 
-[node name="StatusPanel" type="PanelContainer" parent="HUDRoot" unique_id=2059254988]
+[node name="DayPill" type="PanelContainer" parent="HUDRoot" unique_id=2059254988]
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
-offset_right = 136.0
+offset_right = 196.0
 offset_bottom = 56.0
 mouse_filter = 2
 theme_type_variation = &"Card"
 
-[node name="StatusMargin" type="MarginContainer" parent="HUDRoot/StatusPanel" unique_id=1611670208]
+[node name="DayMargin" type="MarginContainer" parent="HUDRoot/DayPill" unique_id=1611670208]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="StatusRow" type="HBoxContainer" parent="HUDRoot/StatusPanel/StatusMargin" unique_id=632255442]
+[node name="DayRow" type="HBoxContainer" parent="HUDRoot/DayPill/DayMargin" unique_id=632255442]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 8
 
-[node name="DayBlock" type="VBoxContainer" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow" unique_id=272585998]
+[node name="DaypartIcon" type="TextureRect" parent="HUDRoot/DayPill/DayMargin/DayRow" unique_id=770040001]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 mouse_filter = 2
+texture = ExtResource("6_daypart")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="DayCaption" type="Label" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow/DayBlock" unique_id=1717369661]
+[node name="DayBlock" type="VBoxContainer" parent="HUDRoot/DayPill/DayMargin/DayRow" unique_id=272585998]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="DayCaption" type="Label" parent="HUDRoot/DayPill/DayMargin/DayRow/DayBlock" unique_id=1717369661]
 layout_mode = 2
 theme_type_variation = &"Caption"
 text = "DAY"
 
-[node name="DayValue" type="Label" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow/DayBlock" unique_id=1062425142]
+[node name="DayValue" type="Label" parent="HUDRoot/DayPill/DayMargin/DayRow/DayBlock" unique_id=1062425142]
 unique_name_in_owner = true
 layout_mode = 2
 text = "1"
 
-[node name="TimeBlock" type="VBoxContainer" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow" unique_id=187061963]
+[node name="TimeBlock" type="VBoxContainer" parent="HUDRoot/DayPill/DayMargin/DayRow" unique_id=187061963]
 layout_mode = 2
 mouse_filter = 2
+theme_override_constants/separation = 0
 
-[node name="TimeCaption" type="Label" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow/TimeBlock" unique_id=375308377]
+[node name="TimeCaption" type="Label" parent="HUDRoot/DayPill/DayMargin/DayRow/TimeBlock" unique_id=375308377]
 layout_mode = 2
 theme_type_variation = &"Caption"
 text = "TIME"
 
-[node name="TimeValue" type="Label" parent="HUDRoot/StatusPanel/StatusMargin/StatusRow/TimeBlock" unique_id=2020109886]
+[node name="TimeValue" type="Label" parent="HUDRoot/DayPill/DayMargin/DayRow/TimeBlock" unique_id=2020109886]
 unique_name_in_owner = true
 layout_mode = 2
 text = "6:00 AM"
 
 [node name="MoneyPanel" type="PanelContainer" parent="HUDRoot" unique_id=2075316503]
 layout_mode = 0
-offset_left = 536.0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -128.0
 offset_top = 8.0
-offset_right = 632.0
+offset_right = -8.0
 offset_bottom = 56.0
 mouse_filter = 2
 theme_type_variation = &"Card"
@@ -78,132 +93,30 @@ theme_type_variation = &"Card"
 layout_mode = 2
 mouse_filter = 2
 
-[node name="MoneyBlock" type="VBoxContainer" parent="HUDRoot/MoneyPanel/MoneyMargin" unique_id=866603441]
+[node name="MoneyRow" type="HBoxContainer" parent="HUDRoot/MoneyPanel/MoneyMargin" unique_id=770040002]
 layout_mode = 2
 mouse_filter = 2
+theme_override_constants/separation = 6
 
-[node name="MoneyCaption" type="Label" parent="HUDRoot/MoneyPanel/MoneyMargin/MoneyBlock" unique_id=1644912156]
+[node name="CoinIcon" type="TextureRect" parent="HUDRoot/MoneyPanel/MoneyMargin/MoneyRow" unique_id=770040003]
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
-theme_type_variation = &"Caption"
-text = "MONEY"
+mouse_filter = 2
+texture = ExtResource("5_coin")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="MoneyValue" type="Label" parent="HUDRoot/MoneyPanel/MoneyMargin/MoneyBlock" unique_id=1706481322]
+[node name="MoneyValue" type="Label" parent="HUDRoot/MoneyPanel/MoneyMargin/MoneyRow" unique_id=1706481322]
 unique_name_in_owner = true
 layout_mode = 2
 text = "100 g"
 
-[node name="BottomBar" type="HBoxContainer" parent="HUDRoot" unique_id=194349387]
-layout_mode = 0
-offset_left = 164.0
-offset_top = 304.0
-offset_right = 476.0
-offset_bottom = 352.0
-mouse_filter = 2
-
-[node name="SelectedPanel" type="PanelContainer" parent="HUDRoot/BottomBar" unique_id=144609731]
-custom_minimum_size = Vector2(148, 48)
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"Card"
-
-[node name="SelectedMargin" type="MarginContainer" parent="HUDRoot/BottomBar/SelectedPanel" unique_id=1353806832]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="SelectedRow" type="HBoxContainer" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin" unique_id=1317059731]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="SelectedBlock" type="VBoxContainer" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow" unique_id=60624434]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="SelectedCaption" type="Label" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow/SelectedBlock" unique_id=1928399550]
-layout_mode = 2
-theme_type_variation = &"Caption"
-text = "SELECTED"
-
-[node name="SelectedToolValue" type="Label" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow/SelectedBlock" unique_id=2142997616]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Hoe"
-
-[node name="InventoryHintSlot" type="PanelContainer" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow" unique_id=1167490871]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_type_variation = &"InventorySlot"
-
-[node name="Center" type="CenterContainer" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow/InventoryHintSlot" unique_id=625873880]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="InventoryHint" type="Label" parent="HUDRoot/BottomBar/SelectedPanel/SelectedMargin/SelectedRow/InventoryHintSlot/Center" unique_id=496017587]
-unique_name_in_owner = true
-layout_mode = 2
-text = "I"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="HotbarPanel" type="PanelContainer" parent="HUDRoot/BottomBar" unique_id=1934989969]
-custom_minimum_size = Vector2(156, 48)
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"Card"
-
-[node name="HotbarMargin" type="MarginContainer" parent="HUDRoot/BottomBar/HotbarPanel" unique_id=1405743422]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="HotbarRow" type="HBoxContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin" unique_id=1306203659]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 4
-alignment = 1
-
-[node name="HotbarSlot0" type="PanelContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow" unique_id=260420582 instance=ExtResource("3_ig75s")]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 32)
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"InventorySlot"
-script = ExtResource("4_4ed8p")
-slot_index = 0
-
-[node name="HotbarSlot1" type="PanelContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow" unique_id=1315705062 instance=ExtResource("3_ig75s")]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 32)
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"InventorySlot"
-script = ExtResource("4_4ed8p")
-slot_index = 1
-
-[node name="HotbarSlot2" type="PanelContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow" unique_id=1187322919 instance=ExtResource("3_ig75s")]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 32)
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"InventorySlot"
-script = ExtResource("4_4ed8p")
-slot_index = 2
-
-[node name="HotbarSlot3" type="PanelContainer" parent="HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow" unique_id=911480474 instance=ExtResource("3_ig75s")]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 32)
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"InventorySlot"
-script = ExtResource("4_4ed8p")
-slot_index = 3
-
 [node name="ObjectivePanel" type="PanelContainer" parent="HUDRoot" unique_id=1562498758]
 layout_mode = 0
 offset_left = 8.0
-offset_top = 64.0
-offset_right = 192.0
-offset_bottom = 112.0
+offset_top = 62.0
+offset_right = 244.0
+offset_bottom = 110.0
 mouse_filter = 2
 theme_type_variation = &"Card"
 
@@ -214,7 +127,7 @@ mouse_filter = 2
 [node name="ObjectiveBody" type="VBoxContainer" parent="HUDRoot/ObjectivePanel/ObjectiveMargin" unique_id=1126447789]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 2
 
 [node name="ObjectiveCaption" type="Label" parent="HUDRoot/ObjectivePanel/ObjectiveMargin/ObjectiveBody" unique_id=1090785523]
 unique_name_in_owner = true
@@ -227,45 +140,120 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Harvest crops: 0 / 5"
 
-[node name="FeedbackPanel" type="PanelContainer" parent="HUDRoot" unique_id=159184740]
+[node name="PromptPanel" type="PanelContainer" parent="HUDRoot" unique_id=770040004]
+visible = false
 layout_mode = 0
-offset_left = 8.0
-offset_top = 116.0
-offset_right = 368.0
-offset_bottom = 144.0
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -100.0
+offset_top = -96.0
+offset_right = 100.0
+offset_bottom = -64.0
 mouse_filter = 2
 theme_type_variation = &"Card"
 
-[node name="FeedbackMargin" type="MarginContainer" parent="HUDRoot/FeedbackPanel" unique_id=2023774064]
+[node name="PromptMargin" type="MarginContainer" parent="HUDRoot/PromptPanel" unique_id=770040005]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 2
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 2
 
-[node name="FeedbackLabel" type="Label" parent="HUDRoot/FeedbackPanel/FeedbackMargin" unique_id=771199284]
+[node name="PromptCenter" type="CenterContainer" parent="HUDRoot/PromptPanel/PromptMargin" unique_id=770040006]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PromptLabel" type="Label" parent="HUDRoot/PromptPanel/PromptMargin/PromptCenter" unique_id=770040007]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
+text = "E — Talk"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="HintPanel" type="PanelContainer" parent="HUDRoot" unique_id=1937146726]
+[node name="HotbarPanel" type="PanelContainer" parent="HUDRoot" unique_id=1934989969]
 layout_mode = 0
-offset_left = 8.0
-offset_top = 146.0
-offset_right = 208.0
-offset_bottom = 166.0
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -104.0
+offset_top = -52.0
+offset_right = 104.0
+offset_bottom = -8.0
 mouse_filter = 2
 theme_type_variation = &"Card"
 
-[node name="HintMargin" type="MarginContainer" parent="HUDRoot/HintPanel" unique_id=1120764903]
+[node name="HotbarMargin" type="MarginContainer" parent="HUDRoot/HotbarPanel" unique_id=1405743422]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 2
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 2
 
-[node name="ControlHintLabel" type="Label" parent="HUDRoot/HintPanel/HintMargin" unique_id=1052343348]
+[node name="HotbarRow" type="HBoxContainer" parent="HUDRoot/HotbarPanel/HotbarMargin" unique_id=1306203659]
 layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="HotbarSlot0" type="PanelContainer" parent="HUDRoot/HotbarPanel/HotbarMargin/HotbarRow" unique_id=260420582 instance=ExtResource("3_ig75s")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_4ed8p")
+slot_index = 0
+
+[node name="HotbarSlot1" type="PanelContainer" parent="HUDRoot/HotbarPanel/HotbarMargin/HotbarRow" unique_id=1315705062 instance=ExtResource("3_ig75s")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_4ed8p")
+slot_index = 1
+
+[node name="HotbarSlot2" type="PanelContainer" parent="HUDRoot/HotbarPanel/HotbarMargin/HotbarRow" unique_id=1187322919 instance=ExtResource("3_ig75s")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_4ed8p")
+slot_index = 2
+
+[node name="HotbarSlot3" type="PanelContainer" parent="HUDRoot/HotbarPanel/HotbarMargin/HotbarRow" unique_id=911480474 instance=ExtResource("3_ig75s")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InventorySlot"
+script = ExtResource("4_4ed8p")
+slot_index = 3
+
+[node name="FeedbackPanel" type="VBoxContainer" parent="HUDRoot" unique_id=159184740]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -240.0
+offset_top = -164.0
+offset_right = -8.0
+offset_bottom = -60.0
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="ControlsHint" type="Label" parent="HUDRoot" unique_id=1937146726]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -20.0
+offset_right = -8.0
+offset_bottom = -4.0
+mouse_filter = 2
 theme_type_variation = &"Caption"
-text = "LMB Use Tool  •  E Harvest  •  N End Day  •  B Shop"
+text = "I Inventory  ·  B Shop  ·  N End Day  ·  Esc Pause"
+horizontal_alignment = 2

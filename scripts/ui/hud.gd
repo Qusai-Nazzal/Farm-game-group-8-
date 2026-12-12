@@ -4,8 +4,6 @@ extends CanvasLayer
 @export var placeholder_day: int = 1
 @export var placeholder_time: String = "6:00 AM"
 @export var placeholder_money: int = 100
-@export var placeholder_tool: String = "Hoe"
-@export var placeholder_inventory_hint: String = "I"
 
 @export_group("Gameplay References")
 @export var inventory_path: NodePath = NodePath("../Farm/Player/PlayerInventory")
@@ -14,15 +12,18 @@ extends CanvasLayer
 @export var farming_manager_path: NodePath = NodePath("../Farm/FarmingManager")
 @export var objective_manager_path: NodePath = NodePath("../Farm/ObjectiveManager")
 @export var save_service_path: NodePath = NodePath("../SaveService")
+@export var oliver_path: NodePath = NodePath("../Farm/FarmerOliver")
 
 @onready var _day_value: Label = %DayValue
 @onready var _time_value: Label = %TimeValue
 @onready var _money_value: Label = %MoneyValue
-@onready var _selected_tool_value: Label = %SelectedToolValue
-@onready var _inventory_hint: Label = %InventoryHint
+@onready var _daypart_icon: TextureRect = %DaypartIcon
+@onready var _prompt_label: Label = %PromptLabel
 @onready var _objective_caption: Label = %ObjectiveCaption
 @onready var _objective_label: Label = %ObjectiveLabel
-@onready var _feedback_label: Label = %FeedbackLabel
+@onready var _money_panel: PanelContainer = $HUDRoot/MoneyPanel
+@onready var _objective_panel: PanelContainer = $HUDRoot/ObjectivePanel
+@onready var _prompt_panel: PanelContainer = $HUDRoot/PromptPanel
 
 var _hotbar_slots: Array[Node] = []
 var _economy: Node
@@ -31,11 +32,30 @@ var _objective_manager: Node
 var _farming_manager: Node
 var _save_service: Node
 var _bound_inventory: Node
-var _feedback_timer: Timer
-var _feedback_panel: PanelContainer
+var _toast_stack: VBoxContainer
+var _toasts: Array = []
+var _daypart_textures: Dictionary = {}
+var _last_money: int = 0
+var _money_initialized: bool = false
+var _money_panel_tween: Tween
+var _money_delta_tween: Tween
+var _money_delta_label: Label
+var _money_delta_base_y: float = -1.0
+var _objective_tween: Tween
+var _prompt_accum: float = 0.0
+var _prompt_text: String = ""
+var _prompt_tween: Tween
+var _oliver: Node
 
 func _ready() -> void:
-	_setup_feedback_timer()
+	_setup_toast_stack()
+	_setup_money_delta()
+	_daypart_textures = {
+		0: load("res://assets/ui/icons/daypart_morning.png") as Texture2D,
+		1: load("res://assets/ui/icons/daypart_day.png") as Texture2D,
+		2: load("res://assets/ui/icons/daypart_evening.png") as Texture2D,
+		3: load("res://assets/ui/icons/daypart_night.png") as Texture2D,
+	}
 	_find_hotbar_slots()
 	_connect_state_signals()
 	_connect_inventory_signals()
@@ -48,8 +68,6 @@ func _ready() -> void:
 	set_day(_get_initial_day())
 	set_time(_get_initial_time_string())
 	set_money(_get_initial_money())
-	set_selected_tool(placeholder_tool)
-	set_inventory_hint(placeholder_inventory_hint)
 	_refresh_selected_from_inventory()
 	_sync_objective_from_manager()
 
@@ -58,15 +76,120 @@ func set_day(value: int) -> void:
 
 func set_time(value: String) -> void:
 	_time_value.text = value
+	_update_daypart_icon()
 
 func set_money(value: int) -> void:
 	_money_value.text = "%d g" % value
+	if _money_initialized and value != _last_money:
+		_pulse_money(value - _last_money)
+	_last_money = value
+	_money_initialized = true
 
-func set_selected_tool(tool_name: String) -> void:
-	_selected_tool_value.text = tool_name
+func _update_daypart_icon() -> void:
+	if _daypart_icon == null:
+		return
+	var day_cycle := _resolve_day_cycle()
+	if day_cycle == null or not day_cycle.has_method("get_time_minutes"):
+		return
+	var minutes := int(day_cycle.call("get_time_minutes"))
+	var bucket := 3
+	if minutes >= 360 and minutes < 720:
+		bucket = 0
+	elif minutes >= 720 and minutes < 1080:
+		bucket = 1
+	elif minutes >= 1080 and minutes < 1260:
+		bucket = 2
+	var tex: Texture2D = _daypart_textures.get(bucket, null)
+	if tex != null:
+		_daypart_icon.texture = tex
 
-func set_inventory_hint(text: String) -> void:
-	_inventory_hint.text = text
+func _setup_money_delta() -> void:
+	_money_delta_label = Label.new()
+	_money_delta_label.anchor_left = 1.0
+	_money_delta_label.anchor_right = 1.0
+	_money_delta_label.offset_left = -124.0
+	_money_delta_label.offset_top = 58.0
+	_money_delta_label.offset_right = -16.0
+	_money_delta_label.offset_bottom = 76.0
+	_money_delta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_money_delta_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_money_delta_label.visible = false
+	_money_delta_label.add_theme_color_override("font_color", Color(0.85, 0.6, 0.12))
+	var root := get_node_or_null("HUDRoot")
+	if root != null:
+		root.add_child(_money_delta_label)
+
+func _pulse_money(delta: int) -> void:
+	if _money_panel != null and _money_panel.size.x > 0.0:
+		_money_panel.pivot_offset = _money_panel.size / 2.0
+		if _money_panel_tween != null and _money_panel_tween.is_valid():
+			_money_panel_tween.kill()
+		_money_panel.scale = Vector2.ONE * 1.07
+		_money_panel_tween = create_tween()
+		_money_panel_tween.tween_property(_money_panel, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _money_delta_label != null:
+		if _money_delta_base_y < 0.0:
+			_money_delta_base_y = _money_delta_label.position.y
+		_money_delta_label.position.y = _money_delta_base_y
+		_money_delta_label.text = "+%d g" % delta if delta > 0 else "%d g" % delta
+		_money_delta_label.add_theme_color_override("font_color", Color(0.85, 0.6, 0.12) if delta > 0 else Color(0.72, 0.31, 0.24))
+		_money_delta_label.modulate.a = 1.0
+		_money_delta_label.visible = true
+		if _money_delta_tween != null and _money_delta_tween.is_valid():
+			_money_delta_tween.kill()
+		_money_delta_tween = create_tween()
+		_money_delta_tween.set_parallel(true)
+		_money_delta_tween.tween_property(_money_delta_label, "position:y", _money_delta_base_y - 14.0, 0.9)
+		_money_delta_tween.tween_property(_money_delta_label, "modulate:a", 0.0, 0.9).set_delay(0.15)
+		_money_delta_tween.set_parallel(false)
+		_money_delta_tween.tween_callback(func() -> void: _money_delta_label.visible = false)
+
+func _process(delta: float) -> void:
+	_prompt_accum += delta
+	if _prompt_accum >= 0.1:
+		_prompt_accum = 0.0
+		_update_prompt()
+
+func _update_prompt() -> void:
+	var text := ""
+	var player := GameManager.get_local_player()
+	if player != null and _player_input_enabled(player):
+		var manager := _resolve_farming_manager()
+		if manager != null and manager.has_method("can_harvest_at_target") and bool(manager.call("can_harvest_at_target", player)):
+			text = "[E] Harvest"
+		else:
+			var oliver := _resolve_oliver()
+			if oliver != null and oliver.has_method("can_talk_to_local_player") and bool(oliver.call("can_talk_to_local_player")):
+				text = "[E] Talk to Oliver"
+	_set_prompt_text(text)
+
+func _player_input_enabled(player: Node) -> bool:
+	var enabled = player.get("input_enabled")
+	return enabled == null or bool(enabled)
+
+func _resolve_oliver() -> Node:
+	if _oliver == null and not oliver_path.is_empty():
+		_oliver = get_node_or_null(oliver_path)
+	return _oliver
+
+func _set_prompt_text(text: String) -> void:
+	if text == _prompt_text:
+		return
+	_prompt_text = text
+	if _prompt_panel == null or _prompt_label == null:
+		return
+	if _prompt_tween != null and _prompt_tween.is_valid():
+		_prompt_tween.kill()
+	if text.is_empty():
+		_prompt_tween = create_tween()
+		_prompt_tween.tween_property(_prompt_panel, "modulate:a", 0.0, 0.1)
+		_prompt_tween.tween_callback(func() -> void: _prompt_panel.visible = false)
+	else:
+		_prompt_label.text = text
+		_prompt_panel.visible = true
+		_prompt_panel.modulate.a = 0.0
+		_prompt_tween = create_tween()
+		_prompt_tween.tween_property(_prompt_panel, "modulate:a", 1.0, 0.12)
 
 func _connect_state_signals() -> void:
 	if not SignalBus.day_changed.is_connected(set_day):
@@ -149,15 +272,70 @@ func _resolve_day_cycle() -> Node:
 		_day_cycle = get_node_or_null(day_cycle_path)
 	return _day_cycle
 
-func _setup_feedback_timer() -> void:
-	_feedback_panel = get_node_or_null("HUDRoot/FeedbackPanel") as PanelContainer
-	if _feedback_panel != null:
-		_feedback_panel.visible = false
-	_feedback_timer = Timer.new()
-	_feedback_timer.wait_time = 2.5
-	_feedback_timer.one_shot = true
-	_feedback_timer.timeout.connect(_clear_feedback)
-	add_child(_feedback_timer)
+func _setup_toast_stack() -> void:
+	_toast_stack = get_node_or_null("HUDRoot/FeedbackPanel") as VBoxContainer
+
+func _show_toast(text: String, icon_path: String) -> void:
+	if _toast_stack == null:
+		return
+	for entry in _toasts:
+		var existing_label: Label = entry.get("label", null)
+		if existing_label != null and existing_label.text == text:
+			var existing_timer: Timer = entry.get("timer", null)
+			if existing_timer != null:
+				existing_timer.start()
+			return
+	while _toasts.size() >= 3:
+		_remove_toast_now(_toasts[0])
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"Card"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	panel.add_child(row)
+	if not icon_path.is_empty():
+		var tr := TextureRect.new()
+		tr.texture = load(icon_path) as Texture2D
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.custom_minimum_size = Vector2(16, 16)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tr)
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(label)
+	_toast_stack.add_child(panel)
+	panel.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = 2.6
+	timer.timeout.connect(_dismiss_toast.bind(panel))
+	add_child(timer)
+	timer.start()
+	_toasts.append({"panel": panel, "label": label, "timer": timer})
+
+func _dismiss_toast(panel: PanelContainer) -> void:
+	for entry in _toasts:
+		if entry.get("panel", null) == panel:
+			var tw := create_tween()
+			tw.tween_property(panel, "modulate:a", 0.0, 0.22)
+			tw.tween_callback(_remove_toast_now.bind(entry))
+			return
+
+func _remove_toast_now(entry: Dictionary) -> void:
+	_toasts.erase(entry)
+	var timer: Timer = entry.get("timer", null)
+	if timer != null and is_instance_valid(timer):
+		timer.stop()
+		timer.queue_free()
+	var panel: PanelContainer = entry.get("panel", null)
+	if panel != null and is_instance_valid(panel):
+		panel.queue_free()
 
 func _connect_farming_signals() -> void:
 	var manager := _resolve_farming_manager()
@@ -192,13 +370,13 @@ func _resolve_farming_manager() -> Node:
 func _on_farming_action_completed(action: StringName, _cell: Vector2i) -> void:
 	match action:
 		FarmingManager.ACTION_TILL:
-			_show_feedback("Soil prepared")
+			_show_toast("Soil prepared", "res://assets/ui/icons/hoe.png")
 		FarmingManager.ACTION_PLANT:
-			_show_feedback("Seeds planted")
+			_show_toast("Seeds planted", "res://assets/ui/icons/seed_bag.png")
 		FarmingManager.ACTION_WATER:
-			_show_feedback("Crop watered")
+			_show_toast("Crop watered", "res://assets/ui/icons/watering_can.png")
 		FarmingManager.ACTION_HARVEST:
-			_show_feedback("Crop harvested")
+			_show_toast("Crop harvested", "")
 
 func _on_farming_action_failed(action: StringName, _cell: Vector2i, reason: int) -> void:
 	if action == FarmingManager.ACTION_BUY or action == FarmingManager.ACTION_SELL:
@@ -259,18 +437,7 @@ func _failure_message(action: StringName, reason: int) -> String:
 			return "Action failed"
 
 func _show_feedback(text: String) -> void:
-	if _feedback_label != null:
-		_feedback_label.text = text
-	if _feedback_panel != null:
-		_feedback_panel.visible = true
-	if _feedback_timer != null:
-		_feedback_timer.start()
-
-func _clear_feedback() -> void:
-	if _feedback_label != null:
-		_feedback_label.text = ""
-	if _feedback_panel != null:
-		_feedback_panel.visible = false
+	_show_toast(text, "")
 
 func _connect_objective_signals() -> void:
 	var manager := _resolve_objective_manager()
@@ -313,8 +480,16 @@ func _sync_objective_from_manager() -> void:
 func _on_objective_progress_changed(_objective_id: StringName, _current: int, _target: int) -> void:
 	_sync_objective_from_manager()
 
-func _on_objective_completed(_objective_id: StringName, _reward_money: int) -> void:
+func _on_objective_completed(_objective_id: StringName, reward_money: int) -> void:
 	_sync_objective_from_manager()
+	_show_toast("Objective complete! +%d g" % reward_money, "res://assets/ui/icons/coin.png")
+	if _objective_panel != null and _objective_panel.size.x > 0.0:
+		_objective_panel.pivot_offset = _objective_panel.size / 2.0
+		if _objective_tween != null and _objective_tween.is_valid():
+			_objective_tween.kill()
+		_objective_panel.scale = Vector2.ONE * 1.06
+		_objective_tween = create_tween()
+		_objective_tween.tween_property(_objective_panel, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func _on_inventory_selected_slot_changed(_slot_index: int) -> void:
 	_refresh_selected_from_inventory()
@@ -323,34 +498,16 @@ func _refresh_selected_from_inventory() -> void:
 	var inventory := _get_inventory()
 	if inventory == null:
 		_refresh_hotbar(null, [], -1)
-		set_selected_tool(placeholder_tool)
 		return
 
 	var selected_index := -1
 	var hotbar_snapshot: Array = []
-	var selected_item_id: StringName = &""
-	var selected_count := 0
-	var selected_definition = null
 	if inventory.has_method("get_hotbar_snapshot"):
 		hotbar_snapshot = inventory.call("get_hotbar_snapshot")
 	if inventory.has_method("get_selected_slot_index"):
 		selected_index = int(inventory.call("get_selected_slot_index"))
-	if inventory.has_method("get_selected_item_id"):
-		selected_item_id = StringName(inventory.call("get_selected_item_id"))
-	if inventory.has_method("get_selected_count"):
-		selected_count = int(inventory.call("get_selected_count"))
-	if inventory.has_method("get_selected_item"):
-		selected_definition = inventory.call("get_selected_item")
 
 	_refresh_hotbar(inventory, hotbar_snapshot, selected_index)
-
-	if selected_item_id == &"" or selected_definition == null:
-		set_selected_tool("None" if selected_item_id == &"" else str(selected_item_id))
-		return
-	var display_text := str(selected_definition.display_name)
-	if selected_count > 1:
-		display_text += " ×%d" % selected_count
-	set_selected_tool(display_text)
 
 func _refresh_hotbar(inventory: Node, hotbar_snapshot: Array, selected_index: int) -> void:
 	if _hotbar_slots.is_empty():
@@ -369,7 +526,7 @@ func _refresh_hotbar(inventory: Node, hotbar_snapshot: Array, selected_index: in
 
 func _find_hotbar_slots() -> void:
 	_hotbar_slots.clear()
-	var row := get_node_or_null("HUDRoot/BottomBar/HotbarPanel/HotbarMargin/HotbarRow") as Node
+	var row := get_node_or_null("HUDRoot/HotbarPanel/HotbarMargin/HotbarRow") as Node
 	if row == null:
 		return
 	for child in row.get_children():

@@ -48,6 +48,12 @@ func _on_interaction_requested() -> void:
 		return
 	talk_requested.emit()
 
+## Read-only prompt query for UI: true exactly when the interaction
+## press would emit talk_requested for the local player.
+func can_talk_to_local_player() -> bool:
+	var local_player := _resolve_local_player()
+	return local_player != null and _is_local_player_near(local_player) and _is_facing_local_player(local_player)
+
 func _is_local_player_near(local_player: Node) -> bool:
 	return global_position.distance_to((local_player as Node2D).global_position) <= INTERACT_RANGE
 

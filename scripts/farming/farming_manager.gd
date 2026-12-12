@@ -106,6 +106,23 @@ func is_cell_in_reach(actor: Node, cell: Vector2i) -> bool:
 	var origin := (actor as Node2D).global_position
 	return origin.distance_to(center) <= float(Constants.TILE_SIZE) * 1.75
 
+## Read-only prompt query for UI: true when harvest_cell would pass its
+## actor/cell/reach and crop-maturity validation for this actor's target.
+## Performs no mutation; inventory-full is intentionally not predicted.
+func can_harvest_at_target(actor: Node) -> bool:
+	if actor == null or not (actor is Node2D):
+		return false
+	var resolved_inventory := _resolve_inventory(actor, null)
+	if resolved_inventory == null:
+		return false
+	var cell := get_target_cell(actor)
+	if cell == INVALID_CELL:
+		return false
+	if _validate_actor_cell(actor, cell) != Result.OK:
+		return false
+	var grid := _resolve_grid()
+	return grid != null and grid.can_harvest(cell) == FarmGrid.Result.OK
+
 func till_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:
 	if _is_client_replica():
 		return _fail(ACTION_TILL, cell, Result.INVALID_ACTOR)

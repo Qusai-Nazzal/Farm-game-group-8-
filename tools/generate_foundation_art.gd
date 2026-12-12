@@ -807,6 +807,87 @@ func _make_menu_art() -> void:
 	_rect(cloud, 14, 20, 68, 3, C("#FFF3DC"))
 	_save(cloud, "assets/ui/cloud.png")
 
+func _make_daypart_icons() -> void:
+	var ink := C("#2E1B0E")
+	var gold := C("#FFC93C")
+	# morning: half sun rising over horizon
+	_icon([
+		"................",
+		".......KK.......",
+		"......KYYK......",
+		".....KYYYYK.....",
+		"....KYYWWYYK....",
+		"...KYYWWYYYK....",
+		"..KYYYYYYYYYK...",
+		".KYYYYYYYYYYYK..",
+		"KYYYYYYYYYYYYYK.",
+		"KKKKKKKKKKKKKKKK",
+		"HHHHHHHHHHHHHHHH",
+		"HHHHHHHHHHHHHHHH",
+		"................",
+		"................",
+		"................",
+		"................",
+	], {"K": ink, "Y": gold, "W": C("#FFF3B0"), "H": C("#8A5A33")}).save_png(ProjectSettings.globalize_path("res://assets/ui/icons/daypart_morning.png"))
+	# day: full sun with rays
+	_icon([
+		"....K......K....",
+		".....K....K.....",
+		"..K...KKKK...K..",
+		"....KYYYYYYK....",
+		"...KYYWWYYYYK...",
+		"..KYWYYYYYYYK...",
+		"..KYYYYYYYYYK...",
+		"..KYYYYYYYYYK...",
+		"...KYYKKYYYK....",
+		"....KYYYYYYK....",
+		"..K...KKKK...K..",
+		".....K....K.....",
+		"....K......K....",
+		"................",
+		"................",
+		"................",
+	], {"K": ink, "Y": gold, "W": C("#FFF3B0")}).save_png(ProjectSettings.globalize_path("res://assets/ui/icons/daypart_day.png"))
+	# evening: low orange sun + cloud streak
+	_icon([
+		"................",
+		"................",
+		"................",
+		"................",
+		"......KKKK......",
+		"....KOOKKKOOK...",
+		"...KOOOWOOOOOK..",
+		"..KOOOWOOOOOK...",
+		"..KOOOOOOOOOK...",
+		".KOOOOOOOOOOOOK.",
+		"KKKKKKKKKKKKKKKK",
+		"PPPPPPPPPPPPPPPP",
+		"................",
+		"................",
+		"................",
+		"................",
+	], {"K": ink, "O": C("#F08A24"), "W": C("#FFD76A"), "P": C("#C95FA0")}).save_png(ProjectSettings.globalize_path("res://assets/ui/icons/daypart_evening.png"))
+	# night: crescent + star
+	_save(_icon([
+		".....KKKK.......",
+		"...KKYYYYKK.....",
+		"..KYWWYYYYYK....",
+		".KYWYYYYYK......",
+		".KYYYYYK..W.....",
+		".KYYYYK...WW....",
+		".KYYYYK..W......",
+		".KYYYYYK........",
+		"..KYWYYYYK......",
+		"...KKYYYYKK.....",
+		".....KKKK.......",
+		"................",
+		"...........W....",
+		"................",
+		"................",
+		"................",
+	], {"K": ink, "Y": C("#E8D44D"), "W": C("#FFFDF5")}), "assets/ui/icons/daypart_night.png")
+	print("ART daypart icons done")
+
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
 	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
@@ -820,5 +901,6 @@ func _init() -> void:
 	_make_characters()
 	_make_env()
 	_make_menu_art()
+	_make_daypart_icons()
 	print("ART-GENERATION-DONE")
 	quit()

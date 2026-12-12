@@ -7,6 +7,22 @@ signal slot_clicked(slot_index: int)
 @export var clickable: bool = false
 
 var _item_id: StringName = &""
+var _last_quantity: int = -1
+var _was_selected: bool = false
+var _ready_done: bool = false
+var _pop_tween: Tween
+var _icon_overrides: Dictionary = {}
+
+const ICON_PATHS: Dictionary = {
+	&"hoe": "res://assets/ui/icons/hoe.png",
+	&"watering_can": "res://assets/ui/icons/watering_can.png",
+	&"carrot_seed": "res://assets/ui/icons/seed_bag.png",
+	&"turnip_seed": "res://assets/ui/icons/seed_bag.png",
+	&"tomato_seed": "res://assets/ui/icons/seed_bag.png",
+	&"carrot": "res://assets/ui/icons/carrot.png",
+	&"turnip": "res://assets/ui/icons/turnip.png",
+	&"tomato": "res://assets/ui/icons/tomato.png",
+}
 
 @onready var _icon: TextureRect = %Icon
 @onready var _fallback_label: Label = %FallbackLabel
@@ -16,11 +32,15 @@ var _item_id: StringName = &""
 func _ready() -> void:
 	if custom_minimum_size == Vector2.ZERO:
 		custom_minimum_size = Vector2(32, 32)
+	for item_key in ICON_PATHS.keys():
+		_icon_overrides[item_key] = load(ICON_PATHS[item_key]) as Texture2D
 	_apply_mouse_filters()
 	set_selected(false)
+	_ready_done = true
 
 func set_empty(key_text: String = "", selected: bool = false) -> void:
 	_item_id = &""
+	_last_quantity = -1
 	tooltip_text = ""
 	if _icon != null:
 		_icon.texture = null
@@ -41,9 +61,18 @@ func set_item(definition: ItemDefinition, quantity: int, selected: bool = false,
 		set_empty(key_text, selected)
 		return
 
+	var previous_id := _item_id
+	var previous_quantity := _last_quantity
 	_item_id = definition.id
+	_last_quantity = quantity
 	tooltip_text = definition.display_name
-	if definition.icon != null:
+	var override_tex: Texture2D = _icon_overrides.get(definition.id, null)
+	if override_tex != null:
+		_icon.texture = override_tex
+		_icon.visible = true
+		_fallback_label.visible = false
+		_fallback_label.text = ""
+	elif definition.icon != null:
 		_icon.texture = definition.icon
 		_icon.visible = true
 		_fallback_label.visible = false
@@ -58,6 +87,8 @@ func set_item(definition: ItemDefinition, quantity: int, selected: bool = false,
 	_quantity_label.visible = quantity > 1
 	_key_label.text = key_text
 	_key_label.visible = key_text != ""
+	if _ready_done and previous_quantity > 0 and (quantity != previous_quantity or definition.id != previous_id):
+		_pop_slot(0.12)
 	set_selected(selected)
 
 func set_slot(snapshot: Dictionary, definition: ItemDefinition, selected: bool = false, key_text: String = "") -> void:
@@ -70,6 +101,19 @@ func set_slot(snapshot: Dictionary, definition: ItemDefinition, selected: bool =
 
 func set_selected(selected: bool) -> void:
 	theme_type_variation = &"InventorySlotSelected" if selected else &"InventorySlot"
+	if selected and not _was_selected and _ready_done:
+		_pop_slot(0.18)
+	_was_selected = selected
+
+func _pop_slot(magnitude: float) -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
+	pivot_offset = size / 2.0
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	scale = Vector2.ONE * (1.0 + magnitude)
+	_pop_tween = create_tween()
+	_pop_tween.tween_property(self, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func get_item_id() -> StringName:
 	return _item_id

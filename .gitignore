@@ -21,3 +21,6 @@ models/ai/*.ggml
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Local evaluation-only material (never commit third-party eval assets)
+eval/
