@@ -6,6 +6,10 @@ signal end_day_requested
 
 const STARTING_DAY := 1
 const MORNING_MINUTES := 360
+## Real seconds per in-game minute (F2 flowing clock: a full day is
+## 720 real seconds = 12 minutes). The host ticks; clients mirror the
+## broadcast minutes and never advance the clock themselves.
+const SECONDS_PER_GAME_MINUTE := 0.5
 
 @export var farming_manager_path: NodePath = NodePath("../FarmingManager")
 @export var day_summary_manager_path: NodePath = NodePath("../DaySummaryManager")
@@ -17,6 +21,8 @@ const MORNING_MINUTES := 360
 var _day: int = STARTING_DAY
 var _minutes_since_midnight: int = MORNING_MINUTES
 var _is_advancing: bool = false
+var _minute_accum: float = 0.0
+var _golden_grade: CanvasModulate = null
 var _farming_manager: FarmingManager
 var _day_summary_manager: Node
 
@@ -56,6 +62,7 @@ func load_snapshot(snapshot) -> bool:
 		return false
 	_day = _integral_value(snapshot.get("day"))
 	_minutes_since_midnight = _integral_value(snapshot.get("minutes"))
+	_minute_accum = 0.0
 	day_advanced.emit(_day)
 	_emit_signalbus_day_time()
 	return true
@@ -70,14 +77,23 @@ func _integral_value(value) -> int:
 func advance_to_next_day() -> bool:
 	if _is_advancing:
 		return false
-	var manager := _get_farming_manager()
-	if manager == null:
+	if _get_farming_manager() == null:
 		return false
+	_do_day_advance(MORNING_MINUTES)
+	return true
 
+## Shared day rollover (manual sleep and midnight auto-rollover):
+## growth tick, day++, clock reset to new_minutes, energy restored,
+## daily counters reset, signals + host broadcast. The _is_advancing
+## guard prevents double advancement from either path.
+func _do_day_advance(new_minutes: int) -> void:
+	var manager := _get_farming_manager()
 	_is_advancing = true
-	manager.advance_growth_one_day()
+	_minute_accum = 0.0
+	if manager != null:
+		manager.advance_growth_one_day()
 	_day += 1
-	_minutes_since_midnight = MORNING_MINUTES
+	_minutes_since_midnight = new_minutes
 	# Sleep restores every player's energy (host copies; replicated).
 	var farm := get_parent()
 	if farm != null:
@@ -89,7 +105,66 @@ func advance_to_next_day() -> bool:
 
 	day_advanced.emit(_day)
 	_emit_signalbus_day_time()
-	return true
+
+## HUD daypart buckets (kept identical to hud.gd's icon mapping).
+static func daypart_for_minutes(minutes: int) -> int:
+	if minutes >= 360 and minutes < 720:
+		return 0
+	if minutes >= 720 and minutes < 1080:
+		return 1
+	if minutes >= 1080 and minutes < 1260:
+		return 2
+	return 3
+
+## Golden-hour world tint keyframes by minute of day (cyclic lerp).
+static func tint_for_minutes(minutes: int) -> Color:
+	var keys: Array = [
+		[0, Color(0.42, 0.50, 0.72)],
+		[300, Color(0.62, 0.60, 0.74)],
+		[360, Color(1.0, 0.95, 0.86)],
+		[720, Color(1.0, 1.0, 0.97)],
+		[1080, Color(1.0, 0.86, 0.64)],
+		[1260, Color(0.62, 0.58, 0.72)],
+		[1440, Color(0.42, 0.50, 0.72)],
+	]
+	var m := clampi(minutes, 0, 1439)
+	for i in keys.size() - 1:
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if m >= int(a[0]) and m <= int(b[0]):
+			var t := float(m - int(a[0])) / float(maxi(1, int(b[0]) - int(a[0])))
+			return (a[1] as Color).lerp(b[1] as Color, t)
+	return keys[0][1]
+
+func _update_world_tint() -> void:
+	if _golden_grade == null and get_parent() != null:
+		_golden_grade = get_parent().get_node_or_null("GoldenGrade") as CanvasModulate
+	if _golden_grade != null:
+		_golden_grade.color = tint_for_minutes(_minutes_since_midnight)
+
+func _is_clock_authority() -> bool:
+	# Single-player and the coop host tick; clients mirror broadcasts.
+	return _game_mode() != 2
+
+func _step_minute() -> void:
+	if _is_advancing:
+		return
+	_minutes_since_midnight += 1
+	if _minutes_since_midnight >= 1440:
+		_do_day_advance(0)
+	else:
+		_emit_signalbus_day_time()
+
+func _process(delta: float) -> void:
+	_update_world_tint()
+	if not _is_clock_authority() or _is_advancing or not _is_session_ready() or _is_player_input_blocked():
+		return
+	_minute_accum += delta
+	while _minute_accum >= SECONDS_PER_GAME_MINUTE:
+		_minute_accum -= SECONDS_PER_GAME_MINUTE
+		_step_minute()
+		if _is_advancing:
+			break
 
 @rpc("authority", "call_remote")
 func _receive_day_snapshot(snapshot: Dictionary) -> void:
