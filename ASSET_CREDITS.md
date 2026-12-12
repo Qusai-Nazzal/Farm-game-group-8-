@@ -150,8 +150,9 @@ practice: *“Pixel art and fonts by Kenney (kenney.nl), CC0 1.0.”*
   in this repository; `resources/tilesets/farm_ground_thetogi.tres` only
   references vendor atlas coordinates.
 - **Used for:** production farm ground terrain (grass, dirt, cobblestone)
-  from Phase E.4. Soil/crops/fences/trees/farmhouse remain original art in
-  this slice.
+  from Phase E.4, extended in E.5 to the farmhouse (inn), trees, fences,
+  scatter vegetation, and props. Soil/crops remain original art until a
+  later slice.
 
 ### Stardew Valley assets
 

@@ -21,16 +21,30 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/DialoguePanel.tscn" id="18_dlgp"]
 [ext_resource type="Script" path="res://scripts/ui/oliver_dialogue_panel.gd" id="18_xtmeb"]
 [ext_resource type="Resource" path="res://resources/ai/farmer_oliver_prompt.tres" id="19_oprompt"]
-[ext_resource type="Texture2D" path="res://assets/sprites/environment/tree.png" id="21_3kw2o"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/nature/tree_oak_large.png" id="22_ojdlr"]
 [ext_resource type="Texture2D" path="res://assets/sprites/environment/butterfly.png" id="22_txx04"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/nature/tree_pine_large.png" id="23_3wp2g"]
 [ext_resource type="Script" path="res://scripts/visual/butterfly.gd" id="23_opj5y"]
 [ext_resource type="Script" path="res://scripts/visual/action_effects.gd" id="24_opj5y"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/props/fence_h.png" id="27_sdjsj"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/props/fence_v.png" id="28_gl5in"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/buildings/inn.png" id="29_omer7"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/buildings/well.png" id="30_i2tqo"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/props/crate.png" id="31_q4y5v"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/props/signpost.png" id="32_45ofw"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/props/scarecrow.png" id="33_4d820"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/nature/tree_oak.png" id="34_q4y5v"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/nature/tree_round_blossom.png" id="35_45ofw"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/nature/tree_apple.png" id="36_4d820"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/nature/tree_oak_small.png" id="37_b88m7"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/nature/tree_pine_small.png" id="38_sgwfx"]
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/nature/tree_pine.png" id="39_8epe2"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_tffeo"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_kje1v"]
 atlas = ExtResource("22_txx04")
 region = Rect2(0, 0, 16, 16)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_bm8iv"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_x05p8"]
 atlas = ExtResource("22_txx04")
 region = Rect2(0, 0, 16, 16)
 
@@ -51,13 +65,12 @@ tile_set = ExtResource("1_fi4d0")
 collision_enabled = false
 
 [node name="DecorationsLayer" type="TileMapLayer" parent="." unique_id=818679450]
-tile_map_data = PackedByteArray("AAAHAAUAAAABAAYAAAAHAAgAAAABAAYAAAAJAAkAAAAAAAYAAAAHAAQAAAABAAYAAAAHAAkAAAABAAYAAAAIAAQAAAAAAAYAAAAIAAkAAAAAAAYAAAAJAAQAAAAAAAYAAAAKAAQAAAAAAAYAAAAKAAkAAAAAAAYAAAALAAQAAAAAAAYAAAALAAkAAAAAAAYAAAAMAAQAAAAAAAYAAAAMAAkAAAAAAAYAAAANAAQAAAAAAAYAAAAOAAQAAAAAAAYAAAAOAAkAAAAAAAYAAAAPAAQAAAAAAAYAAAAPAAkAAAAAAAYAAAAQAAQAAAAAAAYAAAAQAAkAAAAAAAYAAAARAAQAAAAAAAYAAAARAAkAAAAAAAYAAAASAAQAAAAAAAYAAAASAAkAAAAAAAYAAAATAAQAAAAAAAYAAAATAAkAAAAAAAYAAAAUAAQAAAAAAAYAAAAUAAkAAAAAAAYAAAAVAAQAAAAAAAYAAAAVAAkAAAAAAAYAAAAWAAQAAAAAAAYAAAAWAAkAAAAAAAYAAAAXAAQAAAAAAAYAAAAXAAkAAAAAAAYAAAAYAAQAAAAAAAYAAAAYAAkAAAAAAAYAAAAZAAQAAAAAAAYAAAAZAAkAAAAAAAYAAAAaAAQAAAABAAYAAAAaAAkAAAABAAYAAAAaAAUAAAABAAYAAAAHAAYAAAABAAYAAAAaAAYAAAABAAYAAAAHAAcAAAABAAYAAAAaAAcAAAABAAYAAAAaAAgAAAABAAYAAAAhABAAAAAIAAAAAAAhABQAAAAJAAEAAAAhABEAAAAIAAEAAAAhABIAAAAIAAEAAAAhABMAAAAIAAEAAAAiABAAAAAHAAAAAAAiABQAAAAJAAEAAAAiABEAAAAIAAEAAAAiABIAAAAHAAEAAAAiABMAAAAHAAEAAAAjABAAAAAIAAAAAAAjABQAAAAJAAEAAAAjABEAAAAIAAEAAAAjABIAAAAIAAEAAAAjABMAAAAJAAAAAAAkABAAAAAHAAAAAAAkABQAAAAJAAEAAAAkABEAAAAHAAEAAAAkABIAAAAHAAEAAAAkABMAAAAHAAEAAAAlABAAAAAIAAAAAAAlABQAAAAJAAEAAAAlABEAAAAIAAEAAAAlABIAAAAIAAEAAAAlABMAAAAIAAEAAAAmABAAAAAHAAAAAAAmABQAAAAJAAEAAAAmABEAAAAHAAEAAAAmABIAAAAHAAEAAAAmABMAAAAHAAEAAAA=")
 tile_set = ExtResource("1_fi4d0")
 collision_enabled = false
 
 [node name="CollisionLayer" type="TileMapLayer" parent="." unique_id=1392557119]
 visible = false
-tile_map_data = PackedByteArray("AAAIAAQAAAADAAMAAAAJAAQAAAADAAMAAAAKAAQAAAADAAMAAAALAAQAAAADAAMAAAAMAAQAAAADAAMAAAANAAQAAAADAAMAAAAOAAQAAAADAAMAAAAPAAQAAAADAAMAAAASAAQAAAADAAMAAAATAAQAAAADAAMAAAAUAAQAAAADAAMAAAAVAAQAAAADAAMAAAAWAAQAAAADAAMAAAAXAAQAAAADAAMAAAAYAAQAAAADAAMAAAAZAAQAAAADAAMAAAAIABUAAAADAAMAAAAJABUAAAAGAAQAAAAKABUAAAADAAMAAAALABUAAAAGAAQAAAAMABUAAAADAAMAAAANABUAAAAGAAQAAAAOABUAAAADAAMAAAAPABUAAAAGAAQAAAASABUAAAADAAMAAAATABUAAAAGAAQAAAAUABUAAAADAAMAAAAVABUAAAAGAAQAAAAWABUAAAADAAMAAAAXABUAAAAGAAQAAAAYABUAAAADAAMAAAAZABUAAAAGAAQAAAAaABUAAAADAAMAAAAbABUAAAAGAAQAAAAcABUAAAADAAMAAAAdABUAAAAGAAQAAAABAAEAAAACAAAAAAABAAIAAAACAAEAAAAEAAEAAAADAAAAAAAEAAIAAAADAAEAAAAHAAEAAAACAAAAAAAHAAIAAAACAAEAAAAKAAEAAAADAAAAAAAKAAIAAAADAAEAAAANAAEAAAACAAAAAAANAAIAAAACAAEAAAATAAEAAAADAAAAAAATAAIAAAADAAEAAAAWAAEAAAACAAAAAAAWAAIAAAACAAEAAAAZAAEAAAADAAAAAAAZAAIAAAADAAEAAAAcAAEAAAACAAAAAAAcAAIAAAACAAEAAAAfAAEAAAADAAAAAAAfAAIAAAADAAEAAAABAAUAAAADAAAAAAABAAYAAAADAAEAAAAmAAUAAAACAAAAAAAmAAYAAAACAAEAAAABAAgAAAACAAAAAAABAAkAAAACAAEAAAAmAAgAAAADAAAAAAAmAAkAAAADAAEAAAABAAsAAAADAAAAAAABAAwAAAADAAEAAAAmAAsAAAACAAAAAAAmAAwAAAACAAEAAAABAA4AAAACAAAAAAABAA8AAAACAAEAAAAmAA4AAAADAAAAAAAmAA8AAAADAAEAAAABABEAAAADAAAAAAABABIAAAADAAEAAAAmABEAAAADAAMAAAAmABIAAAADAAMAAAABABQAAAACAAAAAAABABUAAAACAAEAAAAmABQAAAADAAMAAAAmABUAAAADAAEAAAADABQAAAADAAAAAAADABUAAAADAAEAAAAkABQAAAADAAMAAAAkABUAAAACAAEAAAAaAAoAAAAAAAgAAAAbAAoAAAABAAgAAAAaAAsAAAABAAcAAAAbAAsAAAAEAAYAAAAZAAwAAAACAAkAAAAaAAwAAAADAAkAAAAkAAgAAAAGAAYAAAAEAAkAAAAFAAYAAAAjAAoAAAAFAAcAAAAiABEAAAADAAMAAAAHAAQAAAADAAMAAAAHAAkAAAADAAMAAAAIAAkAAAADAAMAAAAJAAkAAAADAAMAAAAKAAkAAAADAAMAAAALAAkAAAADAAMAAAAMAAkAAAADAAMAAAAOAAkAAAADAAMAAAAPAAkAAAADAAMAAAAQAAQAAAADAAMAAAAQAAkAAAADAAMAAAARAAQAAAADAAMAAAARAAkAAAADAAMAAAASAAkAAAADAAMAAAATAAkAAAADAAMAAAAUAAkAAAADAAMAAAAVAAkAAAADAAMAAAAWAAkAAAADAAMAAAAXAAkAAAADAAMAAAAYAAkAAAADAAMAAAAZAAkAAAADAAMAAAAaAAQAAAADAAMAAAAaAAkAAAADAAMAAAAHAAUAAAADAAMAAAAaAAUAAAADAAMAAAAHAAYAAAADAAMAAAAaAAYAAAADAAMAAAAHAAcAAAADAAMAAAAaAAcAAAADAAMAAAAHAAgAAAADAAMAAAAaAAgAAAADAAMAAAAhABAAAAADAAMAAAAiABAAAAADAAMAAAAjABAAAAADAAMAAAAkABAAAAADAAMAAAAlABAAAAADAAMAAAAmABAAAAADAAMAAAAhABEAAAADAAMAAAAjABEAAAADAAMAAAAkABEAAAADAAMAAAAlABEAAAADAAMAAAAhABIAAAADAAMAAAAiABIAAAADAAMAAAAjABIAAAADAAMAAAAkABIAAAADAAMAAAAlABIAAAADAAMAAAAhABMAAAADAAMAAAAiABMAAAADAAMAAAAjABMAAAADAAMAAAAkABMAAAADAAMAAAAlABMAAAADAAMAAAAmABMAAAADAAMAAAAhABQAAAADAAMAAAAiABQAAAADAAMAAAAjABQAAAADAAMAAAAlABQAAAADAAMAAAA=")
+tile_map_data = PackedByteArray("AAAIAAQAAAADAAMAAAAJAAQAAAADAAMAAAAKAAQAAAADAAMAAAALAAQAAAADAAMAAAAMAAQAAAADAAMAAAANAAQAAAADAAMAAAAOAAQAAAADAAMAAAAPAAQAAAADAAMAAAASAAQAAAADAAMAAAATAAQAAAADAAMAAAAUAAQAAAADAAMAAAAVAAQAAAADAAMAAAAWAAQAAAADAAMAAAAXAAQAAAADAAMAAAAYAAQAAAADAAMAAAAZAAQAAAADAAMAAAAIABUAAAADAAMAAAAJABUAAAAGAAQAAAAKABUAAAADAAMAAAALABUAAAAGAAQAAAAMABUAAAADAAMAAAANABUAAAAGAAQAAAAOABUAAAADAAMAAAAPABUAAAAGAAQAAAASABUAAAADAAMAAAATABUAAAAGAAQAAAAUABUAAAADAAMAAAAVABUAAAAGAAQAAAAWABUAAAADAAMAAAAXABUAAAAGAAQAAAAYABUAAAADAAMAAAAZABUAAAAGAAQAAAAaABUAAAADAAMAAAAbABUAAAAGAAQAAAAcABUAAAADAAMAAAAdABUAAAAGAAQAAAABAAEAAAACAAAAAAABAAIAAAACAAEAAAAEAAEAAAADAAAAAAAEAAIAAAADAAEAAAAHAAEAAAACAAAAAAAHAAIAAAACAAEAAAAKAAEAAAADAAAAAAAKAAIAAAADAAEAAAANAAEAAAACAAAAAAANAAIAAAACAAEAAAATAAEAAAADAAAAAAATAAIAAAADAAEAAAAWAAEAAAACAAAAAAAWAAIAAAACAAEAAAAZAAEAAAADAAAAAAAZAAIAAAADAAEAAAAcAAEAAAACAAAAAAAcAAIAAAACAAEAAAAfAAEAAAADAAAAAAAfAAIAAAADAAEAAAABAAUAAAADAAAAAAABAAYAAAADAAEAAAAmAAUAAAACAAAAAAAmAAYAAAACAAEAAAABAAgAAAACAAAAAAABAAkAAAACAAEAAAAmAAgAAAADAAAAAAAmAAkAAAADAAEAAAABAAsAAAADAAAAAAABAAwAAAADAAEAAAAmAAsAAAACAAAAAAAmAAwAAAACAAEAAAABAA4AAAACAAAAAAABAA8AAAACAAEAAAAmAA4AAAADAAMAAAAmAA8AAAADAAMAAAABABEAAAADAAAAAAABABIAAAADAAEAAAAmABEAAAADAAMAAAAmABIAAAADAAMAAAABABQAAAACAAAAAAABABUAAAACAAEAAAAmABQAAAADAAMAAAAmABUAAAADAAEAAAADABQAAAADAAAAAAADABUAAAADAAEAAAAkABQAAAADAAMAAAAkABUAAAACAAEAAAAaAAoAAAAAAAgAAAAbAAoAAAABAAgAAAAaAAsAAAABAAcAAAAbAAsAAAAEAAYAAAAZAAwAAAACAAkAAAAaAAwAAAADAAkAAAAkAAgAAAAGAAYAAAAEAAkAAAAFAAYAAAAjAAoAAAAFAAcAAAAiABEAAAADAAMAAAAHAAQAAAADAAMAAAAHAAkAAAADAAMAAAAIAAkAAAADAAMAAAAJAAkAAAADAAMAAAAKAAkAAAADAAMAAAALAAkAAAADAAMAAAAMAAkAAAADAAMAAAAOAAkAAAADAAMAAAAPAAkAAAADAAMAAAAQAAQAAAADAAMAAAAQAAkAAAADAAMAAAARAAQAAAADAAMAAAARAAkAAAADAAMAAAASAAkAAAADAAMAAAATAAkAAAADAAMAAAAUAAkAAAADAAMAAAAVAAkAAAADAAMAAAAWAAkAAAADAAMAAAAXAAkAAAADAAMAAAAYAAkAAAADAAMAAAAZAAkAAAADAAMAAAAaAAQAAAADAAMAAAAaAAkAAAADAAMAAAAHAAUAAAADAAMAAAAaAAUAAAADAAMAAAAHAAYAAAADAAMAAAAaAAYAAAADAAMAAAAHAAcAAAADAAMAAAAaAAcAAAADAAMAAAAHAAgAAAADAAMAAAAaAAgAAAADAAMAAAAhABAAAAADAAMAAAAiABAAAAADAAMAAAAjABAAAAADAAMAAAAkABAAAAADAAMAAAAlABAAAAADAAMAAAAmABAAAAADAAMAAAAhABEAAAADAAMAAAAjABEAAAADAAMAAAAkABEAAAADAAMAAAAlABEAAAADAAMAAAAhABIAAAADAAMAAAAiABIAAAADAAMAAAAjABIAAAADAAMAAAAkABIAAAADAAMAAAAlABIAAAADAAMAAAAhABMAAAADAAMAAAAiABMAAAADAAMAAAAjABMAAAADAAMAAAAkABMAAAADAAMAAAAlABMAAAADAAMAAAAmABMAAAADAAMAAAAhABQAAAADAAMAAAAiABQAAAADAAMAAAAjABQAAAADAAMAAAAlABQAAAADAAMAAAAhAA4AAAADAAMAAAAiAA4AAAADAAMAAAAjAA4AAAADAAMAAAAkAA4AAAADAAMAAAAlAA4AAAADAAMAAAAhAA8AAAADAAMAAAAiAA8AAAADAAMAAAAjAA8AAAADAAMAAAAkAA8AAAADAAMAAAAlAA8AAAADAAMAAAADAAEAAAADAAMAAAARAAEAAAADAAMAAAAYAAEAAAADAAMAAAAeAAEAAAADAAMAAAACABQAAAADAAMAAAAFAAoAAAADAAMAAAAGAAAAAAADAAMAAAAUAAAAAAADAAMAAAAkAAEAAAADAAMAAAA=")
 tile_set = ExtResource("1_umcpx")
 
 [node name="FarmGrid" type="Node2D" parent="." unique_id=2100000001]
@@ -120,13 +133,13 @@ script = ExtResource("5_7qw0u")
 
 [node name="BigTreeL" type="Sprite2D" parent="." unique_id=1636919254]
 texture_filter = 1
-position = Vector2(30, 132)
-texture = ExtResource("21_3kw2o")
+position = Vector2(30, 125)
+texture = ExtResource("22_ojdlr")
 
 [node name="BigTreeR" type="Sprite2D" parent="." unique_id=484944067]
 texture_filter = 1
-position = Vector2(612, 128)
-texture = ExtResource("21_3kw2o")
+position = Vector2(612, 120)
+texture = ExtResource("23_3wp2g")
 
 [node name="GoldenGrade" type="CanvasModulate" parent="." unique_id=335159347]
 color = Color(1, 0.98, 0.93, 1)
@@ -134,15 +147,320 @@ color = Color(1, 0.98, 0.93, 1)
 [node name="Butterfly1" type="Sprite2D" parent="." unique_id=223863052]
 texture_filter = 1
 position = Vector2(150, 190)
-texture = SubResource("AtlasTexture_tffeo")
+texture = SubResource("AtlasTexture_kje1v")
 script = ExtResource("23_opj5y")
 
 [node name="Butterfly2" type="Sprite2D" parent="." unique_id=621150928]
 texture_filter = 1
 position = Vector2(470, 130)
-texture = SubResource("AtlasTexture_bm8iv")
+texture = SubResource("AtlasTexture_x05p8")
 script = ExtResource("23_opj5y")
 
 [node name="ActionEffects" type="Node2D" parent="." unique_id=408092485]
 z_index = 5
 script = ExtResource("24_opj5y")
+
+[node name="Fence_7_4" type="Sprite2D" parent="." unique_id=1243513894]
+texture_filter = 1
+position = Vector2(120, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_7_9" type="Sprite2D" parent="." unique_id=497506879]
+texture_filter = 1
+position = Vector2(120, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_8_4" type="Sprite2D" parent="." unique_id=162645562]
+texture_filter = 1
+position = Vector2(136, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_8_9" type="Sprite2D" parent="." unique_id=1339204708]
+texture_filter = 1
+position = Vector2(136, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_9_4" type="Sprite2D" parent="." unique_id=1409339688]
+texture_filter = 1
+position = Vector2(152, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_9_9" type="Sprite2D" parent="." unique_id=438134499]
+texture_filter = 1
+position = Vector2(152, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_10_4" type="Sprite2D" parent="." unique_id=1246213080]
+texture_filter = 1
+position = Vector2(168, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_10_9" type="Sprite2D" parent="." unique_id=960747213]
+texture_filter = 1
+position = Vector2(168, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_11_4" type="Sprite2D" parent="." unique_id=996399518]
+texture_filter = 1
+position = Vector2(184, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_11_9" type="Sprite2D" parent="." unique_id=1838350302]
+texture_filter = 1
+position = Vector2(184, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_12_4" type="Sprite2D" parent="." unique_id=1151103147]
+texture_filter = 1
+position = Vector2(200, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_12_9" type="Sprite2D" parent="." unique_id=1045369811]
+texture_filter = 1
+position = Vector2(200, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_13_4" type="Sprite2D" parent="." unique_id=1766014638]
+texture_filter = 1
+position = Vector2(216, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_14_4" type="Sprite2D" parent="." unique_id=2049582204]
+texture_filter = 1
+position = Vector2(232, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_14_9" type="Sprite2D" parent="." unique_id=1770846122]
+texture_filter = 1
+position = Vector2(232, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_15_4" type="Sprite2D" parent="." unique_id=1004724395]
+texture_filter = 1
+position = Vector2(248, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_15_9" type="Sprite2D" parent="." unique_id=867508664]
+texture_filter = 1
+position = Vector2(248, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_16_4" type="Sprite2D" parent="." unique_id=465961591]
+texture_filter = 1
+position = Vector2(264, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_16_9" type="Sprite2D" parent="." unique_id=905529474]
+texture_filter = 1
+position = Vector2(264, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_17_4" type="Sprite2D" parent="." unique_id=218122988]
+texture_filter = 1
+position = Vector2(280, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_17_9" type="Sprite2D" parent="." unique_id=1103183232]
+texture_filter = 1
+position = Vector2(280, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_18_4" type="Sprite2D" parent="." unique_id=1353212604]
+texture_filter = 1
+position = Vector2(296, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_18_9" type="Sprite2D" parent="." unique_id=318344398]
+texture_filter = 1
+position = Vector2(296, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_19_4" type="Sprite2D" parent="." unique_id=434738556]
+texture_filter = 1
+position = Vector2(312, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_19_9" type="Sprite2D" parent="." unique_id=1892813110]
+texture_filter = 1
+position = Vector2(312, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_20_4" type="Sprite2D" parent="." unique_id=948695263]
+texture_filter = 1
+position = Vector2(328, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_20_9" type="Sprite2D" parent="." unique_id=1849289446]
+texture_filter = 1
+position = Vector2(328, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_21_4" type="Sprite2D" parent="." unique_id=587664857]
+texture_filter = 1
+position = Vector2(344, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_21_9" type="Sprite2D" parent="." unique_id=666018515]
+texture_filter = 1
+position = Vector2(344, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_22_4" type="Sprite2D" parent="." unique_id=1087771912]
+texture_filter = 1
+position = Vector2(360, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_22_9" type="Sprite2D" parent="." unique_id=116520356]
+texture_filter = 1
+position = Vector2(360, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_23_4" type="Sprite2D" parent="." unique_id=1831594763]
+texture_filter = 1
+position = Vector2(376, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_23_9" type="Sprite2D" parent="." unique_id=1404716564]
+texture_filter = 1
+position = Vector2(376, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_24_4" type="Sprite2D" parent="." unique_id=2127018148]
+texture_filter = 1
+position = Vector2(392, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_24_9" type="Sprite2D" parent="." unique_id=1180503593]
+texture_filter = 1
+position = Vector2(392, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_25_4" type="Sprite2D" parent="." unique_id=1163481045]
+texture_filter = 1
+position = Vector2(408, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_25_9" type="Sprite2D" parent="." unique_id=286287251]
+texture_filter = 1
+position = Vector2(408, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_26_4" type="Sprite2D" parent="." unique_id=1594696002]
+texture_filter = 1
+position = Vector2(424, 71)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_26_9" type="Sprite2D" parent="." unique_id=466801010]
+texture_filter = 1
+position = Vector2(424, 151)
+texture = ExtResource("27_sdjsj")
+
+[node name="Fence_7_5" type="Sprite2D" parent="." unique_id=1576889823]
+texture_filter = 1
+position = Vector2(120, 87)
+texture = ExtResource("28_gl5in")
+
+[node name="Fence_26_5" type="Sprite2D" parent="." unique_id=1344658234]
+texture_filter = 1
+position = Vector2(424, 87)
+texture = ExtResource("28_gl5in")
+
+[node name="Fence_7_6" type="Sprite2D" parent="." unique_id=2037682396]
+texture_filter = 1
+position = Vector2(120, 103)
+texture = ExtResource("28_gl5in")
+
+[node name="Fence_26_6" type="Sprite2D" parent="." unique_id=347645419]
+texture_filter = 1
+position = Vector2(424, 103)
+texture = ExtResource("28_gl5in")
+
+[node name="Fence_7_7" type="Sprite2D" parent="." unique_id=1540047040]
+texture_filter = 1
+position = Vector2(120, 119)
+texture = ExtResource("28_gl5in")
+
+[node name="Fence_26_7" type="Sprite2D" parent="." unique_id=1482659839]
+texture_filter = 1
+position = Vector2(424, 119)
+texture = ExtResource("28_gl5in")
+
+[node name="Fence_7_8" type="Sprite2D" parent="." unique_id=561321824]
+texture_filter = 1
+position = Vector2(120, 135)
+texture = ExtResource("28_gl5in")
+
+[node name="Fence_26_8" type="Sprite2D" parent="." unique_id=1692809867]
+texture_filter = 1
+position = Vector2(424, 135)
+texture = ExtResource("28_gl5in")
+
+[node name="FarmhouseInn" type="Sprite2D" parent="." unique_id=851625468]
+texture_filter = 1
+position = Vector2(576, 285)
+texture = ExtResource("29_omer7")
+
+[node name="WellProp" type="Sprite2D" parent="." unique_id=1273757459]
+texture_filter = 1
+position = Vector2(492, 310)
+texture = ExtResource("30_i2tqo")
+
+[node name="CrateProp" type="Sprite2D" parent="." unique_id=704678414]
+texture_filter = 1
+position = Vector2(514, 325)
+texture = ExtResource("31_q4y5v")
+
+[node name="SignProp" type="Sprite2D" parent="." unique_id=618091929]
+texture_filter = 1
+position = Vector2(240, 245)
+texture = ExtResource("32_45ofw")
+
+[node name="ScarecrowProp" type="Sprite2D" parent="." unique_id=1466589001]
+texture_filter = 1
+position = Vector2(104, 79)
+texture = ExtResource("33_4d820")
+
+[node name="Tree0" type="Sprite2D" parent="." unique_id=1842290786]
+texture_filter = 1
+position = Vector2(56, 8)
+texture = ExtResource("34_q4y5v")
+
+[node name="Tree2" type="Sprite2D" parent="." unique_id=1787956617]
+texture_filter = 1
+position = Vector2(280, 8)
+texture = ExtResource("35_45ofw")
+
+[node name="Tree3" type="Sprite2D" parent="." unique_id=86563632]
+texture_filter = 1
+position = Vector2(392, 5.5)
+texture = ExtResource("36_4d820")
+
+[node name="Tree4" type="Sprite2D" parent="." unique_id=2139154393]
+texture_filter = 1
+position = Vector2(488, 13.5)
+texture = ExtResource("37_b88m7")
+
+[node name="Tree5" type="Sprite2D" parent="." unique_id=1879157925]
+texture_filter = 1
+position = Vector2(40, 318)
+texture = ExtResource("38_sgwfx")
+
+[node name="Tree7" type="Sprite2D" parent="." unique_id=175433345]
+texture_filter = 1
+position = Vector2(88, 147)
+texture = ExtResource("22_ojdlr")
+
+[node name="Tree8" type="Sprite2D" parent="." unique_id=429681978]
+texture_filter = 1
+position = Vector2(104, -8)
+texture = ExtResource("34_q4y5v")
+
+[node name="Tree9" type="Sprite2D" parent="." unique_id=605645128]
+texture_filter = 1
+position = Vector2(328, -9)
+texture = ExtResource("39_8epe2")
+
+[node name="Tree10" type="Sprite2D" parent="." unique_id=2079303057]
+texture_filter = 1
+position = Vector2(584, 8)
+texture = ExtResource("35_45ofw")
