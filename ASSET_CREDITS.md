@@ -92,6 +92,11 @@ practice: *“Pixel art and fonts by Kenney (kenney.nl), CC0 1.0.”*
     (32×48)
   - `assets/ui/menu_backdrop.png` (640×360 painted menu vista),
     `assets/ui/cloud.png` (96×28 drifting cloud) — Slice 7.3
+  - `assets/sprites/characters/farmer_anim.png` (256×72 animation sheet),
+    `assets/sprites/characters/oliver_anim.png` (128×48),
+    `assets/sprites/environment/butterfly.png` (32×16, 2 frames),
+    `assets/sprites/environment/farm_tiles.png` (192×176 farm atlas) —
+    Slices 7.7–7.8
 - **Modifications:** n/a (authored for this project)
 - **Visual direction:** `docs/golden_hour_art_direction.md`
 - **Status:** UI textures live via `resources/themes/GameTheme.tres` v2;

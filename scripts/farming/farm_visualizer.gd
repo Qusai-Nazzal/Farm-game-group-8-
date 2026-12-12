@@ -2,6 +2,8 @@ class_name FarmVisualizer
 extends Node
 
 const SOURCE_ID := 0
+## Mature-crop sway variants (atlas coords in farm_tileset_v2): base -> sway.
+const SWAY_COORDS := {Vector2i(6, 0): Vector2i(7, 0), Vector2i(6, 1): Vector2i(7, 1), Vector2i(6, 3): Vector2i(7, 3)}
 
 @export var grid_path: NodePath = NodePath("../FarmGrid")
 @export var soil_layer_path: NodePath = NodePath("../SoilLayer")
@@ -17,6 +19,9 @@ var _decorations_layer: TileMapLayer
 var _player: Node2D
 var _farming_manager: FarmingManager
 var _target_highlight: Polygon2D
+var _mature_cells: Dictionary = {}
+var _sway_phase: bool = false
+var _sway_timer: Timer
 
 func _ready() -> void:
 	_resolve_dependencies()
@@ -28,6 +33,11 @@ func _ready() -> void:
 	refresh_all()
 	_create_target_highlight()
 	_update_target_highlight()
+	_sway_timer = Timer.new()
+	_sway_timer.wait_time = 0.55
+	_sway_timer.autostart = true
+	_sway_timer.timeout.connect(_on_sway_tick)
+	add_child(_sway_timer)
 
 func _process(_delta: float) -> void:
 	_update_target_highlight()
@@ -48,6 +58,7 @@ func refresh_cell(cell: Vector2i) -> void:
 	var data := _grid.get_cell(cell)
 	var terrain := int(data.get(FarmGrid.KEY_TERRAIN, FarmGrid.Terrain.GRASS))
 	if terrain != FarmGrid.Terrain.SOIL_BED:
+		_mature_cells.erase(cell)
 		_soil_layer.erase_cell(cell)
 		return
 
@@ -55,16 +66,23 @@ func refresh_cell(cell: Vector2i) -> void:
 
 	var crop_id := StringName(data.get(FarmGrid.KEY_CROP_ID, &""))
 	if crop_id == &"" or _grid.database == null:
+		_mature_cells.erase(cell)
 		_decorations_layer.erase_cell(cell)
 		return
 
 	var definition := _grid.database.get_crop(crop_id)
 	if definition == null:
+		_mature_cells.erase(cell)
 		_decorations_layer.erase_cell(cell)
 		return
 
 	var stage := int(data.get(FarmGrid.KEY_GROWTH_STAGE, 0))
-	_decorations_layer.set_cell(cell, SOURCE_ID, definition.get_stage_atlas_coord(stage))
+	var coord := definition.get_stage_atlas_coord(stage)
+	_decorations_layer.set_cell(cell, SOURCE_ID, coord)
+	if SWAY_COORDS.has(coord) and stage == definition.get_mature_stage():
+		_mature_cells[cell] = coord
+	else:
+		_mature_cells.erase(cell)
 
 func _get_soil_atlas_coord(cell: Vector2i, data: Dictionary) -> Vector2i:
 	var parity := absi(cell.x) % 2
@@ -113,6 +131,15 @@ func _update_target_highlight() -> void:
 		return
 	_target_highlight.position = _grid.cell_to_world(cell)
 	_target_highlight.visible = true
+
+func _on_sway_tick() -> void:
+	if _mature_cells.is_empty() or _decorations_layer == null:
+		return
+	_sway_phase = not _sway_phase
+	for cell in _mature_cells.keys():
+		var base_coord: Vector2i = _mature_cells[cell]
+		var sway_coord: Vector2i = SWAY_COORDS[base_coord]
+		_decorations_layer.set_cell(cell, SOURCE_ID, sway_coord if _sway_phase else base_coord)
 
 func _get_player() -> Node2D:
 	var local_player := GameManager.get_local_player() as Node2D

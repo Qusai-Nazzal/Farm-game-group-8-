@@ -1058,7 +1058,218 @@ func _make_farm_tiles() -> void:
 		_px(shrooms, mp.x + 1, mp.y, C("#FFFFFF"))
 	_blit(sheet, shrooms, 4, 5)
 	_blit(sheet, _fence_tile(), 10, 6)
+	# mature-crop sway variants (visualizer alternates these at runtime)
+	_blit(sheet, _sway_of(_crop_tile("carrot", 2)), 7, 0)
+	_blit(sheet, _sway_of(_crop_tile("turnip", 2)), 7, 1)
+	_blit(sheet, _sway_of(_crop_tile("tomato", 2)), 7, 3)
 	_save(sheet, "assets/sprites/environment/farm_tiles.png")
+
+func _frame_from_map(map_rows: Array, pal: Dictionary) -> Image:
+	var im := _img(16, 24)
+	_map(im, map_rows, pal, 0, 0)
+	return im
+
+func _shift_rows(img: Image, y0: int, y1: int, dy: int) -> Image:
+	var out := img.duplicate() as Image
+	out.fill_rect(Rect2i(0, y0, 16, y1 - y0), Color(0, 0, 0, 0))
+	out.blit_rect(img, Rect2i(0, y0, 16, y1 - y0), Vector2i(0, y0 + dy))
+	return out
+
+func _draw_legs(img: Image, leg: Color, leg_d: Color, boot: Color, sole: Color, variant: int, side: bool) -> void:
+	img.fill_rect(Rect2i(0, 18, 16, 6), Color(0, 0, 0, 0))
+	if side:
+		if variant == 1:
+			_rect(img, 10, 18, 3, 3, leg)
+			_rect(img, 11, 21, 4, 2, boot)
+			_rect(img, 4, 18, 3, 3, leg_d)
+			_rect(img, 2, 21, 4, 2, boot)
+		elif variant == 2:
+			_rect(img, 7, 18, 2, 4, leg)
+			_rect(img, 10, 18, 2, 4, leg_d)
+			_rect(img, 6, 22, 3, 2, boot)
+			_rect(img, 10, 22, 3, 2, boot)
+		elif variant == 3:
+			_rect(img, 4, 18, 3, 3, leg)
+			_rect(img, 2, 21, 4, 2, boot)
+			_rect(img, 10, 18, 3, 3, leg_d)
+			_rect(img, 11, 21, 4, 2, boot)
+		else:
+			_rect(img, 6, 18, 3, 4, leg)
+			_rect(img, 9, 18, 2, 4, leg_d)
+			_rect(img, 5, 22, 4, 2, boot)
+			_rect(img, 9, 22, 3, 2, boot)
+	else:
+		if variant == 1:
+			_rect(img, 5, 18, 3, 4, leg)
+			_rect(img, 3, 22, 5, 2, boot)
+			_rect(img, 10, 18, 3, 2, leg_d)
+			_rect(img, 11, 20, 4, 2, boot)
+		elif variant == 2:
+			_rect(img, 6, 18, 2, 4, leg)
+			_rect(img, 9, 18, 2, 4, leg_d)
+			_rect(img, 5, 22, 3, 2, boot)
+			_rect(img, 9, 22, 3, 2, boot)
+		elif variant == 3:
+			_rect(img, 9, 18, 3, 4, leg)
+			_rect(img, 8, 22, 5, 2, boot)
+			_rect(img, 3, 18, 3, 2, leg_d)
+			_rect(img, 2, 20, 4, 2, boot)
+		else:
+			_rect(img, 4, 18, 3, 4, leg)
+			_rect(img, 9, 18, 3, 4, leg_d)
+			_rect(img, 3, 22, 4, 2, boot)
+			_rect(img, 9, 22, 4, 2, boot)
+	# sole row drawn over boot bottoms (only where boots exist)
+	for x in 16:
+		var below := img.get_pixel(x, 22)
+		if below.a > 0.5 and below == boot:
+			_px(img, x, 23, sole)
+
+func _line_px(im: Image, a: Vector2i, b: Vector2i, c: Color) -> void:
+	var steps := maxi(absi(b.x - a.x), absi(b.y - a.y))
+	for i in steps + 1:
+		var t := float(i) / float(maxi(steps, 1))
+		_px(im, int(round(lerp(float(a.x), float(b.x), t))), int(round(lerp(float(a.y), float(b.y), t))), c)
+
+func _tool_overlay(img: Image, kind: String, frame: int, side: bool) -> void:
+	var ink := C("#2E1B0E")
+	var hand := Vector2i(11, 15) if side else Vector2i(12, 15)
+	if kind == "hoe":
+		var wood := C("#8A5A33")
+		var steel := C("#9AA3A8")
+		var edge := C("#D7DEE3")
+		var tip := Vector2i(15, 9) if frame == 0 else (Vector2i(15, 14) if frame == 1 else Vector2i(13, 20))
+		_line_px(img, hand, tip, wood)
+		if frame == 2:
+			_rect(img, 9, 21, 6, 1, steel)
+			_rect(img, 10, 20, 4, 1, edge)
+		else:
+			_rect(img, tip.x - 1, tip.y - 1, 3, 2, steel)
+			_rect(img, tip.x - 1, tip.y - 1, 3, 1, edge)
+	elif kind == "water":
+		var teal := C("#3E8EA6")
+		var drop := C("#7FC4D8")
+		var ox := frame
+		_rect(img, 11 + ox, 12, 5, 5, ink)
+		_rect(img, 12 + ox, 13, 3, 3, teal)
+		_px(img, 12 + ox, 13, drop)
+		_px(img, 11 + ox, 12, drop)
+		if frame >= 1:
+			_px(img, 10 + ox, 18, drop)
+			_px(img, 12 + ox, 19 + frame, drop)
+			_px(img, 11 + ox, 20 + frame, drop)
+	else: # plant / harvest bend
+		_px(img, hand.x, 19, C("#F4C79B"))
+		_px(img, hand.x - 1, 20, C("#F4C79B"))
+		_px(img, 9, 21, C("#7A4A21"))
+		_px(img, 12, 22, C("#7A4A21"))
+
+func _farmer_anim_sheet() -> void:
+	var pal := _farmer_pal()
+	var sheet := _img(256, 72)
+	var dirs: Array = [
+		[_farmer_down(), false],
+		[_farmer_up(), false],
+		[_farmer_side(false), true],
+	]
+	for r in 3:
+		var base_map: Array = dirs[r][0]
+		var side: bool = dirs[r][1]
+		var base := _frame_from_map(base_map, pal)
+		var frames: Array = []
+		frames.append(base)
+		frames.append(_shift_rows(base, 4, 18, 1))
+		for v in [1, 2, 3, 2]:
+			var wf := base.duplicate() as Image
+			_draw_legs(wf, pal["D"], pal["d"], pal["O"], pal["o"], v, side)
+			frames.append(wf)
+		for tf in 3:
+			var hf := base.duplicate() as Image
+			_tool_overlay(hf, "hoe", tf, side)
+			frames.append(hf)
+		for tf in 3:
+			var wf2 := base.duplicate() as Image
+			_tool_overlay(wf2, "water", tf, side)
+			frames.append(wf2)
+		for tf in 2:
+			var pf := _shift_rows(base, 4, 17, 1 + tf)
+			_tool_overlay(pf, "plant", tf, side)
+			frames.append(pf)
+		for i in frames.size():
+			var fr: Image = frames[i]
+			for y in 24:
+				for x in 16:
+					var c := fr.get_pixel(x, y)
+					if c.a > 0.0:
+						_px(sheet, i * 16 + x, r * 24 + y, c)
+	_save(sheet, "assets/sprites/characters/farmer_anim.png")
+
+func _oliver_anim_sheet() -> void:
+	var pal := _oliver_pal()
+	var sheet := _img(128, 48)
+	var down_base := _frame_from_map(_oliver_down(), pal)
+	var down_frames: Array = [down_base, _shift_rows(down_base, 4, 18, 1)]
+	for v in [1, 2]:
+		var wf := down_base.duplicate() as Image
+		_draw_legs(wf, pal["T"], pal["t"], pal["O"], C("#2E1B0E"), v, false)
+		down_frames.append(wf)
+	var side_base := _frame_from_map(_oliver_side(false), pal)
+	var side_frames: Array = [side_base, _shift_rows(side_base, 4, 18, 1)]
+	var talk1 := side_base.duplicate() as Image
+	_px(talk1, 11, 9, pal["K"])
+	side_frames.append(talk1)
+	var talk2 := talk1.duplicate() as Image
+	_px(talk2, 11, 9, pal["K"])
+	_rect(talk2, 12, 12, 2, 3, pal["V"])
+	_px(talk2, 12, 15, pal["S"])
+	side_frames.append(talk2)
+	var talk3 := side_base.duplicate() as Image
+	_rect(talk3, 12, 14, 2, 2, pal["V"])
+	_px(talk3, 12, 16, pal["S"])
+	side_frames.append(talk3)
+	for v in [1, 2]:
+		var wf2 := side_base.duplicate() as Image
+		_draw_legs(wf2, pal["T"], pal["t"], pal["O"], C("#2E1B0E"), v, true)
+		side_frames.append(wf2)
+	for i in down_frames.size():
+		var fr: Image = down_frames[i]
+		for y in 24:
+			for x in 16:
+				var c := fr.get_pixel(x, y)
+				if c.a > 0.0:
+					_px(sheet, i * 16 + x, y, c)
+	for j in side_frames.size():
+		var fr2: Image = side_frames[j]
+		for y in 24:
+			for x in 16:
+				var c2 := fr2.get_pixel(x, y)
+				if c2.a > 0.0:
+					_px(sheet, j * 16 + x, 24 + y, c2)
+	_save(sheet, "assets/sprites/characters/oliver_anim.png")
+
+func _butterfly_sheet() -> void:
+	var sheet := _img(32, 16)
+	var ink := C("#2E1B0E")
+	var orange := C("#F08A24")
+	# frame 0: wings up
+	_rect(sheet, 7, 5, 2, 8, ink)
+	_rect(sheet, 1, 2, 6, 5, orange)
+	_rect(sheet, 9, 2, 6, 5, orange)
+	_rect(sheet, 2, 3, 2, 2, C("#FFC93C"))
+	_rect(sheet, 11, 3, 2, 2, C("#FFC93C"))
+	# frame 1: wings down
+	_rect(sheet, 23, 7, 2, 8, ink)
+	_rect(sheet, 17, 9, 6, 5, orange)
+	_rect(sheet, 25, 9, 6, 5, orange)
+	_rect(sheet, 18, 11, 2, 2, C("#FFC93C"))
+	_rect(sheet, 27, 11, 2, 2, C("#FFC93C"))
+	_save(sheet, "assets/sprites/environment/butterfly.png")
+
+func _sway_of(src: Image) -> Image:
+	var out := src.duplicate() as Image
+	out.fill_rect(Rect2i(0, 2, 16, 9), Color(0, 0, 0, 0))
+	out.blit_rect(src, Rect2i(0, 2, 15, 9), Vector2i(1, 2))
+	return out
 
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
@@ -1075,5 +1286,8 @@ func _init() -> void:
 	_make_menu_art()
 	_make_daypart_icons()
 	_make_farm_tiles()
+	_farmer_anim_sheet()
+	_oliver_anim_sheet()
+	_butterfly_sheet()
 	print("ART-GENERATION-DONE")
 	quit()

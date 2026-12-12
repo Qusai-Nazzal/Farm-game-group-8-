@@ -154,12 +154,19 @@ icons, farmer + Oliver sheets, environment proof tiles (grass×3, path,
 soil dry/wet, fence, bush, bushes-with-fruit, stones, sprout, tomato
 plant, wood wall, roof, door), the 32×48 tree, and the Slice 7.3 menu
 art (`assets/ui/menu_backdrop.png` 640×360 painted farm vista +
-`assets/ui/cloud.png` drifting-cloud sprite). Integration status:
-**theme textures are live in all screens now**; characters/tiles/icons are
-proven in the isolated showcase (`scenes/visual/ArtProof.tscn`) and enter
-gameplay scenes in their mapped Phase 7 slices (icons → 7.4, characters →
-7.7, environment → 7.6). Kenney atlases remain the gameplay world/items
-until those slices land.
+`assets/ui/cloud.png` drifting-cloud sprite). Slice 7.7 added the
+192×176 farm atlas (`farm_tiles.png`, same slot layout as the Kenney
+pack it replaced for ground/soil/decorations; the CollisionLayer alone
+keeps the Kenney TileSet for its physics polygons but no longer
+renders). Slice 7.8 added the farmer animation sheet
+(`farmer_anim.png`, 256×72: down/up/side rows × idle/walk/hoe/water/
+plant frames), Oliver's animation sheet (`oliver_anim.png`, 128×48),
+mature-crop sway variants at farm-atlas slots (7,0)/(7,1)/(7,3)
+(toggled by `FarmVisualizer`), and the ambient butterfly sheet
+(`butterfly.png`). Integration status: **theme textures live in all
+screens (7.3), icons in HUD/inventory/shop (7.4–7.5), environment in
+the farm world (7.7), characters animated (7.8)**. The isolated
+showcase remains at `scenes/visual/ArtProof.tscn`.
 
 ## 10. Proof & verification
 

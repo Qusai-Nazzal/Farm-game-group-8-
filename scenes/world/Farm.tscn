@@ -21,6 +21,16 @@
 [ext_resource type="Script" path="res://scripts/ui/oliver_dialogue_panel.gd" id="18_xtmeb"]
 [ext_resource type="Resource" path="res://resources/ai/farmer_oliver_prompt.tres" id="19_oprompt"]
 [ext_resource type="Texture2D" path="res://assets/sprites/environment/tree.png" id="21_3kw2o"]
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/butterfly.png" id="22_txx04"]
+[ext_resource type="Script" path="res://scripts/visual/butterfly.gd" id="23_opj5y"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4btud"]
+atlas = ExtResource("22_txx04")
+region = Rect2(0, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tffeo"]
+atlas = ExtResource("22_txx04")
+region = Rect2(0, 0, 16, 16)
 
 [node name="Farm" type="Node2D" unique_id=1535862818]
 
@@ -108,7 +118,7 @@ script = ExtResource("5_7qw0u")
 
 [node name="BigTreeL" type="Sprite2D" parent="." unique_id=1636919254]
 texture_filter = 1
-position = Vector2(26, 64)
+position = Vector2(30, 132)
 texture = ExtResource("21_3kw2o")
 
 [node name="BigTreeR" type="Sprite2D" parent="." unique_id=484944067]
@@ -118,3 +128,15 @@ texture = ExtResource("21_3kw2o")
 
 [node name="GoldenGrade" type="CanvasModulate" parent="." unique_id=335159347]
 color = Color(1, 0.98, 0.93, 1)
+
+[node name="Butterfly1" type="Sprite2D" parent="." unique_id=223863052]
+texture_filter = 1
+position = Vector2(150, 190)
+texture = SubResource("AtlasTexture_4btud")
+script = ExtResource("23_opj5y")
+
+[node name="Butterfly2" type="Sprite2D" parent="." unique_id=621150928]
+texture_filter = 1
+position = Vector2(470, 130)
+texture = SubResource("AtlasTexture_tffeo")
+script = ExtResource("23_opj5y")

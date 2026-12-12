@@ -151,7 +151,7 @@ func _ready() -> void:
 		placed += 1
 	# two large framing trees (original tree.png sprites)
 	var tree_tex: Texture2D = load("res://assets/sprites/environment/tree.png") as Texture2D
-	for spec in [[Vector2(26, 64), "BigTreeL"], [Vector2(612, 128), "BigTreeR"]]:
+	for spec in [[Vector2(30, 132), "BigTreeL"], [Vector2(612, 128), "BigTreeR"]]:
 		var existing := farm.get_node_or_null(spec[1]) as Sprite2D
 		if existing != null:
 			existing.position = spec[0]
@@ -163,6 +163,19 @@ func _ready() -> void:
 		spr.position = spec[0]
 		farm.add_child(spr)
 		spr.owner = farm
+	# ambient butterflies (decorative sprites; see scripts/visual/butterfly.gd)
+	var butterfly_script := load("res://scripts/visual/butterfly.gd") as GDScript
+	for spec2 in [[Vector2(150, 190), "Butterfly1"], [Vector2(470, 130), "Butterfly2"]]:
+		var existing_b := farm.get_node_or_null(spec2[1]) as Sprite2D
+		if existing_b != null:
+			existing_b.position = spec2[0]
+			continue
+		var bf := Sprite2D.new()
+		bf.name = spec2[1]
+		bf.position = spec2[0]
+		bf.set_script(butterfly_script)
+		farm.add_child(bf)
+		bf.owner = farm
 	# warm golden-hour grade for the world layer (HUD layer unaffected)
 	if farm.get_node_or_null("GoldenGrade") == null:
 		var grade := CanvasModulate.new()
