@@ -373,6 +373,13 @@ func _receive_initial_sync(bundle: Dictionary) -> void:
 	var game_manager := _game_manager_node()
 	if game_manager == null or bool(game_manager.get("session_ready")):
 		return
+	# The local replica may still be spawning when the bundle arrives;
+	# give replication a brief window before validating against it.
+	var wait_deadline := Time.get_ticks_msec() + 2000
+	while game_manager.call("get_local_player") == null and Time.get_ticks_msec() < wait_deadline:
+		await get_tree().process_frame
+	if bool(game_manager.get("session_ready")):
+		return
 	if not _validate_initial_bundle(bundle):
 		_fail_initial_sync("Could not sync with host")
 		return
@@ -430,7 +437,10 @@ func _on_peer_disconnected_cleanup(peer_id: int) -> void:
 
 func _on_host_sync_timeout(peer_id: int) -> void:
 	_syncing_peers.erase(peer_id)
+	var timer: Timer = _sync_timers.get(peer_id)
 	_sync_timers.erase(peer_id)
+	if timer != null:
+		timer.queue_free()
 	if multiplayer.is_server():
 		multiplayer.disconnect_peer(peer_id)
 

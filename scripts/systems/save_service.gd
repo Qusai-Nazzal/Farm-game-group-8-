@@ -84,6 +84,14 @@ func _capture_multiplayer_snapshot() -> Dictionary:
 	var client_inventory := client_player.get_node_or_null("PlayerInventory") as PlayerInventory
 	if client_inventory == null:
 		return {}
+	# Refuse to capture while the client is still synchronizing: its
+	# authoritative inventory is not established yet.
+	var farming_manager := get_node_or_null("../Farm/FarmingManager")
+	if farming_manager != null:
+		var ready_peers: Dictionary = farming_manager.get("_ready_peers")
+		if not ready_peers.has(client_player.get_multiplayer_authority()):
+			push_warning("SaveService multiplayer capture refused while client is synchronizing.")
+			return {}
 	return {
 		"version": SAVE_VERSION_MP,
 		"mode": MODE_MULTIPLAYER,
