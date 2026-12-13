@@ -88,6 +88,8 @@ func request_craft(recipe_id: StringName) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
+	if not _sender_ready(sender):
+		return
 	if not _sender_is_spawned_player(sender):
 		return
 	var actor := _resolve_sender_player(sender)
@@ -184,6 +186,8 @@ func request_upgrade(base_item_id: StringName) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
+	if not _sender_ready(sender):
+		return
 	if not _sender_is_spawned_player(sender):
 		return
 	var actor := _resolve_sender_player(sender)
@@ -231,6 +235,19 @@ func _resolve_farming_manager() -> FarmingManager:
 
 func _sender_is_spawned_player(sender: int) -> bool:
 	return _resolve_sender_player(sender) != null
+
+
+## Same host readiness gate as FarmingManager: pre-sync requests must
+## not mutate the not-yet-synced inventory copy (the initial bundle
+## would overwrite the result).
+func _sender_ready(sender: int) -> bool:
+	if sender <= 0 or not is_inside_tree():
+		return false
+	var manager := _resolve_farming_manager()
+	if manager == null:
+		return false
+	var ready_peers = manager.get("_ready_peers")
+	return ready_peers is Dictionary and ready_peers.has(sender)
 
 func _resolve_sender_player(sender: int) -> Node:
 	if sender <= 0 or not is_inside_tree():

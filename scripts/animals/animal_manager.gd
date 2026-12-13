@@ -309,6 +309,8 @@ func request_pet(chicken_id: StringName) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
+	if not _sender_ready(sender):
+		return
 	var actor := _resolve_sender_player(sender)
 	if actor != null:
 		pet_chicken(actor, chicken_id)
@@ -318,6 +320,8 @@ func request_collect(chicken_id: StringName) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
+	if not _sender_ready(sender):
+		return
 	var actor := _resolve_sender_player(sender)
 	if actor != null:
 		var inv := actor.get_node_or_null("PlayerInventory") as PlayerInventory
@@ -391,18 +395,37 @@ func _net_snapshot() -> Array:
 		})
 	return out
 
+## Players spawn as direct Farm children (PlayerSpawner spawn_path=".."),
+## so sender resolution scans Farm's children (same pattern as
+## FarmingManager/DayCycleManager/CraftingManager). There is no
+## "Players" container node in Farm.tscn.
 func _resolve_sender_player(peer_id: int) -> Node:
 	if peer_id <= 0:
 		return null
 	var farm := get_parent()
 	if farm == null:
 		return null
-	var players_node := farm.get_node_or_null("Players")
-	if players_node != null:
-		for child in players_node.get_children():
-			if child.get_multiplayer_authority() == peer_id:
-				return child
+	for child in farm.get_children():
+		if child is Player and child.get_multiplayer_authority() == peer_id:
+			return child
 	return null
+
+
+## Host-side readiness gate (mirrors FarmingManager): requests from a
+## peer whose initial sync has not completed are dropped, so a collect
+## can never land on the pre-sync inventory and then be overwritten by
+## the initial bundle (which would destroy the egg).
+func _sender_ready(sender: int) -> bool:
+	if sender <= 0 or not is_inside_tree():
+		return false
+	var farm := get_parent()
+	if farm == null:
+		return false
+	var fm := farm.get_node_or_null("FarmingManager")
+	if fm == null:
+		return false
+	var ready_peers = fm.get("_ready_peers")
+	return ready_peers is Dictionary and ready_peers.has(sender)
 
 func _play_effect(kind: String, pos: Vector2) -> void:
 	var director := _resolve_audio_director()

@@ -55,6 +55,11 @@ var _remote_sender_id: int = 0
 var _syncing_peers: Dictionary = {}
 var _ready_peers: Dictionary = {}
 var _sync_timers: Dictionary = {}
+## Snapshot of a disconnected client's inventory/player state, kept so a
+## rejoining peer (new peer id) resumes with its previous belongings
+## instead of a fresh starting inventory. Single client slot
+## (MAX_PLAYERS is 2); consumed by the next initial sync.
+var _disconnected_client_state: Dictionary = {}
 var _sync_timeout_timer: Timer
 
 func _ready() -> void:
@@ -663,6 +668,7 @@ func request_initial_sync() -> void:
 	var save_service := main_node.get_node_or_null("SaveService") if main_node != null else null
 	if save_service != null:
 		save_service.call("apply_pending_client_restore")
+	_apply_disconnected_client_state(actor, inventory, save_service)
 	_syncing_peers[sender] = _session_token()
 	var timer := Timer.new()
 	timer.one_shot = true
@@ -671,6 +677,25 @@ func request_initial_sync() -> void:
 	timer.start(HOST_SYNC_TIMEOUT_SECONDS)
 	_sync_timers[sender] = timer
 	rpc_id(sender, "_receive_initial_sync", _build_initial_bundle(actor, inventory))
+
+## Restores a rejoining client's stashed belongings onto its fresh
+## player node before the initial bundle is built. Skipped when a
+## loaded-save restore is pending (the save wins over the stash).
+func _apply_disconnected_client_state(actor: Node, inventory: PlayerInventory, save_service: Node) -> void:
+	if _disconnected_client_state.is_empty() or actor == null or inventory == null:
+		return
+	if save_service != null:
+		var pending = save_service.get("_pending_client_restore")
+		if pending is Dictionary and not (pending as Dictionary).is_empty():
+			return
+	var inv_snap: Dictionary = _disconnected_client_state.get("inventory", {})
+	var player_snap: Dictionary = _disconnected_client_state.get("player", {})
+	if inventory.validate_snapshot(inv_snap) \
+			and bool(actor.call("validate_snapshot", player_snap)):
+		inventory.load_snapshot(inv_snap)
+		actor.call("load_snapshot", player_snap)
+	_disconnected_client_state = {}
+
 
 @rpc("authority", "call_remote")
 func _receive_initial_sync(bundle: Dictionary) -> void:
@@ -736,6 +761,20 @@ func _complete_initial_sync(token: int) -> void:
 		_sync_timers.erase(sender)
 
 func _on_peer_disconnected_cleanup(peer_id: int) -> void:
+	# Stash the departing client's belongings before its player node is
+	# freed (PlayerSpawner frees on the same signal). A rejoining peer
+	# arrives with a new peer id and a fresh starting inventory; without
+	# this stash its progress would be silently lost.
+	if peer_id != 1 and _ready_peers.has(peer_id):
+		var departing := _resolve_sender_player(peer_id)
+		if departing != null:
+			var inv := _resolve_inventory(departing, null)
+			if inv != null and inv.validate_snapshot(inv.get_snapshot()) \
+					and bool(departing.call("validate_snapshot", departing.call("get_snapshot"))):
+				_disconnected_client_state = {
+					"inventory": inv.get_snapshot(),
+					"player": departing.call("get_snapshot"),
+				}
 	_syncing_peers.erase(peer_id)
 	_ready_peers.erase(peer_id)
 	var timer: Timer = _sync_timers.get(peer_id)
