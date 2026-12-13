@@ -12,11 +12,17 @@ const SWAY_COORDS := {}
 @export var decorations_layer_path: NodePath = NodePath("../DecorationsLayer")
 @export var player_path: NodePath = NodePath("../Player")
 @export var farming_manager_path: NodePath = NodePath("../FarmingManager")
-@export var tilled_dry_atlas_coords: Array[Vector2i] = [Vector2i(0, 2), Vector2i(1, 2)]
-@export var tilled_watered_atlas_coords: Array[Vector2i] = [Vector2i(0, 3), Vector2i(1, 3)]
-## Fertilized tilled variants (dark compost soil); falls back to the
-## tilled dry/wet coords above while unset.
-@export var fertilized_tilled_coords: Array[Vector2i] = []
+## Soil TileSet (farm_soil_thetogi) defines only five tiles:
+## (6,0) dirt solid, (7,0) dirt solid darker, (6,1) dirt speckle,
+## (2,1)/(3,1) edges. Tilled states must use those coords — the old
+## (0,2)/(0,3) defaults named no tiles, so tilled plots rendered
+## invisible. Ready-to-plant (tilled, empty, dry) reads dark brown.
+@export var tilled_dry_atlas_coords: Array[Vector2i] = [Vector2i(6, 1)]
+@export var tilled_watered_atlas_coords: Array[Vector2i] = [Vector2i(6, 0)]
+## Fertilized tilled variants (dark compost soil).
+@export var fertilized_tilled_coords: Array[Vector2i] = [Vector2i(7, 0)]
+## Tilled + empty + dry (ready to plant): dark brown dirt.
+@export var ready_to_plant_coords: Array[Vector2i] = [Vector2i(7, 0)]
 ## Untilled variants indexed by (y % 4) * 2 + (x % 2); the builder sets
 ## these to the active soil TileSet's dirt tiles (defaults preserve the
 ## original computed (parity, y%4) behaviour).
@@ -170,9 +176,13 @@ func _get_soil_atlas_coord(cell: Vector2i, data: Dictionary) -> Vector2i:
 		if not tilled_watered_atlas_coords.is_empty():
 			return tilled_watered_atlas_coords[parity % tilled_watered_atlas_coords.size()]
 	else:
+		# Tilled, dry and empty = ready to plant: dark brown dirt.
+		if StringName(data.get(FarmGrid.KEY_CROP_ID, &"")) == &"" \
+				and not ready_to_plant_coords.is_empty():
+			return ready_to_plant_coords[parity % ready_to_plant_coords.size()]
 		if not tilled_dry_atlas_coords.is_empty():
 			return tilled_dry_atlas_coords[parity % tilled_dry_atlas_coords.size()]
-	return Vector2i(parity, 2)
+	return Vector2i(6, 1)
 
 func _create_target_highlight() -> void:
 	if _target_highlight != null:

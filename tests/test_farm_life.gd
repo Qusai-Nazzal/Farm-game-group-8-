@@ -102,6 +102,51 @@ func _ready() -> void:
 	var sign_text := str(player.call("_sign_text"))
 	_check(sign_text.contains("Field sign"), "sign text rendered: %s" % sign_text)
 
+	# --- Soil presentation: tilled-ready renders dark brown ---
+	var visualizer := farm.get_node_or_null("FarmVisualizer")
+	_check(visualizer != null, "FarmVisualizer present")
+	if visualizer != null:
+		var ready_coord: Vector2i = visualizer.call("_get_soil_atlas_coord", Vector2i(0, 0),
+			{"tilled": true, "crop_id": "", "watered_today": false, "fertilized": false, "terrain": 1})
+		_check(ready_coord == Vector2i(7, 0),
+			"tilled+empty+dry -> dark brown ready tile %s" % str(ready_coord))
+		var wet_coord: Vector2i = visualizer.call("_get_soil_atlas_coord", Vector2i(0, 0),
+			{"tilled": true, "crop_id": "carrot", "watered_today": true, "fertilized": false, "terrain": 1})
+		_check(wet_coord == Vector2i(6, 0),
+			"tilled+watered -> wet solid tile %s" % str(wet_coord))
+		var growing_coord: Vector2i = visualizer.call("_get_soil_atlas_coord", Vector2i(0, 0),
+			{"tilled": true, "crop_id": "carrot", "watered_today": false, "fertilized": false, "terrain": 1})
+		_check(growing_coord == Vector2i(6, 1),
+			"tilled+planted+dry -> speckle tile %s" % str(growing_coord))
+
+	# --- Real E-key dispatch through Player._unhandled_input ---
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_E
+	ev.pressed = true
+	(player as Node2D).global_position = well.global_position + Vector2(-10, 0)
+	player.set("_facing", &"right")
+	player.set("energy", 10)
+	player.call("_unhandled_input", ev)
+	_check(int(player.get("energy")) == 35,
+		"real E dispatch: well drink via _unhandled_input (energy=%d)" % int(player.get("energy")))
+
+	var oliver_now := farm.get_node_or_null("FarmerOliver") as Node2D
+	(player as Node2D).global_position = oliver_now.global_position + Vector2(-10, 0)
+	player.set("_facing", &"right")
+	player.call("_unhandled_input", ev)
+	_check(bool(service.call("is_conversation_open")),
+		"real E dispatch: Oliver conversation opens")
+	service.call("close_conversation")
+
+	var animals := farm.get_node_or_null("AnimalManager")
+	var ch_now: Dictionary = animals.call("get_chicken", &"chicken_0")
+	(player as Node2D).global_position = (ch_now["pos"] as Vector2) + Vector2(-8, 0)
+	player.set("_facing", &"right")
+	player.call("_unhandled_input", ev)
+	var ch_after: Dictionary = animals.call("get_chicken", &"chicken_0")
+	_check(bool(ch_after.get("petted_today", false)),
+		"real E dispatch: chicken petted via _unhandled_input")
+
 	_finish()
 
 

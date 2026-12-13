@@ -742,6 +742,9 @@ func _run_client() -> void:
 	_check(binding_after != binding_before,
 		"client remap applied locally (%s -> %s)" % [binding_before, binding_after])
 	_touch("binding_done")
+	# Restore defaults so the shared user:// profile is left clean for
+	# interactive sessions (bindings persist in settings.cfg).
+	gm_client.call("reset_input_bindings")
 
 	# F7: inventory split over RPC (host-authoritative).
 	await _wait_marker("split_setup", 40.0)
