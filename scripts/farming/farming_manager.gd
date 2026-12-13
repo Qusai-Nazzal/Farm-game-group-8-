@@ -39,6 +39,7 @@ const ACTION_HARVEST := &"harvest"
 const ACTION_BUY := &"buy"
 const ACTION_SELL := &"sell"
 const ACTION_EAT := &"eat"
+const ACTION_FERTILIZE := &"fertilize"
 const INVALID_CELL := Vector2i(-999, -999)
 const SYNC_VERSION := 1
 const SYNC_TIMEOUT_SECONDS := 10.0
@@ -250,8 +251,15 @@ func harvest_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null
 
 	if not _has_energy(actor, 1):
 		return _fail(ACTION_HARVEST, cell, Result.EXHAUSTED)
+	# Quality yield mapping (F4): Silver/Gold variants when registered.
+	var yield_id: StringName = definition.yield_item_id
+	var quality_tier: int = int(data.get(FarmGrid.KEY_QUALITY, 0))
+	if quality_tier >= 2 and database != null and database.get_item(StringName(str(definition.yield_item_id) + "_gold")) != null:
+		yield_id = StringName(str(definition.yield_item_id) + "_gold")
+	elif quality_tier == 1 and database != null and database.get_item(StringName(str(definition.yield_item_id) + "_silver")) != null:
+		yield_id = StringName(str(definition.yield_item_id) + "_silver")
 	var snapshot := resolved_inventory.get_snapshot()
-	var added := resolved_inventory.add_item(definition.yield_item_id, definition.yield_count)
+	var added := resolved_inventory.add_item(yield_id, definition.yield_count)
 	if added != definition.yield_count:
 		resolved_inventory.load_snapshot(snapshot)
 		return _fail(ACTION_HARVEST, cell, Result.INVENTORY_FULL)
@@ -267,18 +275,116 @@ func harvest_cell(actor: Node, cell: Vector2i, inventory: PlayerInventory = null
 		resolved_inventory.load_snapshot(snapshot)
 		return _fail(ACTION_HARVEST, cell, int(grid_result))
 	_spend_energy(actor, 1)
-	crop_harvested.emit(cell, crop_id, definition.yield_item_id, definition.yield_count)
+	crop_harvested.emit(cell, crop_id, yield_id, definition.yield_count)
 	return _complete(ACTION_HARVEST, cell)
+
+func _current_day() -> int:
+	var dc := _find_sibling("DayCycleManager")
+	if dc != null and dc.has_method("get_day"):
+		return int(dc.call("get_day"))
+	return 1
+
+## Builder path network (fixed 40x23 layout): saplings may not plant on it.
+func _is_path_cell(cell: Vector2i) -> bool:
+	if cell.y == 16 and cell.x >= 3 and cell.x < 38:
+		return true
+	if cell.x == 13 and cell.y >= 6 and cell.y < 23:
+		return true
+	if (cell.x == 8 or cell.x == 35) and cell.y >= 16 and cell.y < 20:
+		return true
+	return false
+
+func _fertilize(actor: Node, cell: Vector2i, inventory: PlayerInventory) -> int:
+	if _is_client_replica():
+		return _fail(ACTION_FERTILIZE, cell, Result.INVALID_ACTOR)
+	var validation := _validate_actor_cell(actor, cell)
+	if validation != Result.OK:
+		return _fail(ACTION_FERTILIZE, cell, validation)
+	if inventory == null or not inventory.has_item(&"fertilizer", 1):
+		return _fail(ACTION_FERTILIZE, cell, Result.MISSING_ITEM)
+	if not _has_energy(actor, 1):
+		return _fail(ACTION_FERTILIZE, cell, Result.EXHAUSTED)
+	var snapshot := inventory.get_snapshot()
+	if not inventory.remove_item(&"fertilizer", 1):
+		inventory.load_snapshot(snapshot)
+		return _fail(ACTION_FERTILIZE, cell, Result.MISSING_ITEM)
+	if not _grid.apply_fertilizer(cell):
+		inventory.load_snapshot(snapshot)
+		return _fail(ACTION_FERTILIZE, cell, Result.NOT_FARMABLE)
+	_spend_energy(actor, 1)
+	return _complete(ACTION_FERTILIZE, cell)
+
+func _plant_tree_action(actor: Node, cell: Vector2i, inventory: PlayerInventory, sapling_id: StringName) -> int:
+	if _is_client_replica():
+		return _fail(ACTION_PLANT, cell, Result.INVALID_ACTOR)
+	var validation := _validate_actor_cell(actor, cell)
+	if validation != Result.OK:
+		return _fail(ACTION_PLANT, cell, validation)
+	if _is_path_cell(cell):
+		return _fail(ACTION_PLANT, cell, Result.NOT_FARMABLE)
+	if inventory == null or not inventory.has_item(sapling_id, 1):
+		return _fail(ACTION_PLANT, cell, Result.MISSING_ITEM)
+	if not _has_energy(actor, 1):
+		return _fail(ACTION_PLANT, cell, Result.EXHAUSTED)
+	var tree_type: StringName = &"apple_tree" if sapling_id == &"apple_sapling" else &"orange_tree"
+	var snapshot := inventory.get_snapshot()
+	if not inventory.remove_item(sapling_id, 1):
+		inventory.load_snapshot(snapshot)
+		return _fail(ACTION_PLANT, cell, Result.MISSING_ITEM)
+	var grid_result := _grid.plant_tree(cell, tree_type, _current_day())
+	if grid_result != FarmGrid.Result.OK:
+		inventory.load_snapshot(snapshot)
+		return _fail(ACTION_PLANT, cell, int(grid_result))
+	_spend_energy(actor, 1)
+	return _complete(ACTION_PLANT, cell)
+
+func _harvest_fruit(actor: Node, cell: Vector2i, inventory: PlayerInventory) -> int:
+	if _is_client_replica():
+		return _fail(ACTION_HARVEST, cell, Result.INVALID_ACTOR)
+	var validation := _validate_actor_cell(actor, cell)
+	if validation != Result.OK:
+		return _fail(ACTION_HARVEST, cell, validation)
+	if inventory == null:
+		return _fail(ACTION_HARVEST, cell, Result.MISSING_ITEM)
+	if not _has_energy(actor, 1):
+		return _fail(ACTION_HARVEST, cell, Result.EXHAUSTED)
+	var saved_cell: Dictionary = _grid.get_cell(cell)
+	var fruit_id: StringName = _grid.harvest_fruit(cell, _current_day())
+	if fruit_id == &"":
+		return _fail(ACTION_HARVEST, cell, Result.NO_CROP)
+	var snapshot := inventory.get_snapshot()
+	if inventory.add_item(fruit_id, 1) != 1:
+		inventory.load_snapshot(snapshot)
+		_grid.apply_cell_snapshot(cell, saved_cell)
+		return _fail(ACTION_HARVEST, cell, Result.INVENTORY_FULL)
+	_spend_energy(actor, 1)
+	return _complete(ACTION_HARVEST, cell)
+
+## Read-only HUD prompt query: a fruit-ready tree is the interact target.
+func can_pick_fruit_at_target(actor: Node) -> bool:
+	if _grid == null or actor == null:
+		return false
+	var cell := get_target_cell(actor)
+	if not _grid.is_in_bounds(cell):
+		return false
+	return bool((_grid.get_cell(cell) as Dictionary).get(FarmGrid.KEY_FRUIT_READY, false))
 
 func apply_selected_item(actor: Node, cell: Vector2i, inventory: PlayerInventory = null) -> int:
 	var resolved_inventory := _resolve_inventory(actor, inventory)
 	if resolved_inventory == null:
 		return _fail(ACTION_PLANT, cell, Result.MISSING_ITEM)
+	# Fruit picking takes precedence on ready trees (any/no tool).
+	if _grid != null and _grid.is_in_bounds(cell) and bool((_grid.get_cell(cell) as Dictionary).get(FarmGrid.KEY_FRUIT_READY, false)):
+		return _harvest_fruit(actor, cell, resolved_inventory)
 	var selected := resolved_inventory.get_selected_item()
 	if selected == null:
 		return _fail(ACTION_PLANT, cell, Result.NO_SELECTED_ITEM)
 	if selected.energy_restore > 0:
 		return _eat(actor, cell, resolved_inventory, selected)
+	if selected.id == &"fertilizer":
+		return _fertilize(actor, cell, resolved_inventory)
+	if selected.id == &"apple_sapling" or selected.id == &"orange_sapling":
+		return _plant_tree_action(actor, cell, resolved_inventory, selected.id)
 	match selected.category:
 		ItemDefinition.Category.SEED:
 			return plant_seed(actor, cell, selected.id, resolved_inventory)
@@ -403,12 +509,12 @@ func sell_item(inventory: PlayerInventory, item_id: StringName, quantity: int = 
 	item_sold.emit(item_id, quantity, total_price)
 	return _complete(ACTION_SELL, INVALID_CELL)
 
-func advance_growth_one_day() -> void:
+func advance_growth_one_day(new_day: int = -1) -> void:
 	if _is_client_replica():
 		return
 	var grid := _resolve_grid()
 	if grid != null:
-		grid.advance_growth_one_day()
+		grid.advance_growth_one_day(new_day)
 
 # --- Multiplayer requests (host-authoritative) ---
 

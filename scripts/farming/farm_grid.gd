@@ -33,6 +33,17 @@ const KEY_TILLED := "tilled"
 const KEY_CROP_ID := "crop_id"
 const KEY_GROWTH_STAGE := "growth_stage"
 const KEY_WATERED_TODAY := "watered_today"
+# F4 additive-optional keys (absent in legacy saves -> defaults below;
+# validators tolerate absence so SNAPSHOT_VERSION stays 1).
+const KEY_QUALITY := "quality"
+const KEY_FERTILIZED := "fertilized"
+const KEY_TREE_ID := "tree_id"
+const KEY_TREE_STAGE := "tree_stage"
+const KEY_FRUIT_READY := "fruit_ready"
+const KEY_LAST_FRUIT_DAY := "last_fruit_day"
+
+const TREE_TYPES: Array[StringName] = [&"apple_tree", &"orange_tree"]
+const FRUIT_FOR_TREE := {&"apple_tree": &"apple", &"orange_tree": &"orange"}
 
 @export var database: ItemDatabase
 @export var grid_size: Vector2i = DEFAULT_GRID_SIZE
@@ -157,9 +168,11 @@ func plant_crop(cell: Vector2i, crop_id: StringName) -> int:
 	var data := _cells[cell] as Dictionary
 	data[KEY_CROP_ID] = crop_id
 	data[KEY_GROWTH_STAGE] = 0
+	# Fertilized soil starts the crop at Silver floor quality.
+	data[KEY_QUALITY] = 1 if bool(data.get(KEY_FERTILIZED, false)) else 0
 	_cells[cell] = data
 	cell_changed.emit(cell)
-	return result
+	return Result.OK
 
 func can_water(cell: Vector2i) -> int:
 	if not is_in_bounds(cell):
@@ -214,6 +227,8 @@ func clear_crop(cell: Vector2i) -> int:
 	data[KEY_CROP_ID] = &""
 	data[KEY_GROWTH_STAGE] = -1
 	data[KEY_WATERED_TODAY] = false
+	data[KEY_QUALITY] = 0
+	data[KEY_FERTILIZED] = false
 	_cells[cell] = data
 	cell_changed.emit(cell)
 	return Result.OK
@@ -236,11 +251,72 @@ func regrow_crop(cell: Vector2i, crop_id: StringName, stage: int) -> int:
 		return Result.NOT_TILLED
 	data[KEY_GROWTH_STAGE] = stage
 	data[KEY_WATERED_TODAY] = false
+	# Fertilizer is consumed by the harvested cycle; regrowth restarts
+	# at base quality until re-fertilized.
+	data[KEY_QUALITY] = 0
+	data[KEY_FERTILIZED] = false
 	_cells[cell] = data
 	cell_changed.emit(cell)
 	return Result.OK
 
-func advance_growth_one_day() -> void:
+## Fertilizer application (F4): tilled soil only. Sets the fertilized
+## flag and lifts a growing crop to at least Silver quality.
+func apply_fertilizer(cell: Vector2i) -> bool:
+	if not is_in_bounds(cell):
+		return false
+	var data := _cells[cell] as Dictionary
+	if int(data.get(KEY_TERRAIN, Terrain.GRASS)) != Terrain.SOIL_BED:
+		return false
+	if not bool(data.get(KEY_TILLED, false)):
+		return false
+	if bool(data.get(KEY_FERTILIZED, false)):
+		return false
+	data[KEY_FERTILIZED] = true
+	if StringName(data.get(KEY_CROP_ID, &"")) != &"":
+		data[KEY_QUALITY] = maxi(1, int(data.get(KEY_QUALITY, 0)))
+	_cells[cell] = data
+	cell_changed.emit(cell)
+	return true
+
+## Fruit-tree planting (F4): open ground only (never beds/blocked, no
+## overlapping crop/tree). Fruit cadence is handled in the day advance.
+func plant_tree(cell: Vector2i, tree_id: StringName, day: int) -> int:
+	if not is_in_bounds(cell):
+		return Result.OUT_OF_BOUNDS
+	if not TREE_TYPES.has(tree_id):
+		return Result.INVALID_CROP
+	var data := _cells[cell] as Dictionary
+	var terrain := int(data.get(KEY_TERRAIN, Terrain.GRASS))
+	if terrain == Terrain.SOIL_BED or terrain == Terrain.BLOCKED:
+		return Result.NOT_FARMABLE
+	if StringName(data.get(KEY_TREE_ID, &"")) != &"" or StringName(data.get(KEY_CROP_ID, &"")) != &"":
+		return Result.CELL_OCCUPIED
+	data[KEY_TREE_ID] = tree_id
+	data[KEY_TREE_STAGE] = 0
+	data[KEY_FRUIT_READY] = false
+	data[KEY_LAST_FRUIT_DAY] = day
+	_cells[cell] = data
+	cell_changed.emit(cell)
+	return Result.OK
+
+## Harvests a ready fruit: clears readiness, stamps the day, and returns
+## the fruit item id ("" when nothing is ready).
+func harvest_fruit(cell: Vector2i, day: int) -> StringName:
+	if not is_in_bounds(cell):
+		return &""
+	var data := _cells[cell] as Dictionary
+	if not bool(data.get(KEY_FRUIT_READY, false)):
+		return &""
+	var tree_id := StringName(data.get(KEY_TREE_ID, &""))
+	if not FRUIT_FOR_TREE.has(tree_id):
+		return &""
+	data[KEY_FRUIT_READY] = false
+	data[KEY_LAST_FRUIT_DAY] = day
+	_cells[cell] = data
+	cell_changed.emit(cell)
+	return FRUIT_FOR_TREE[tree_id]
+
+func advance_growth_one_day(new_day: int = -1) -> void:
 	_ensure_initialized()
 	var changed_cells: Array[Vector2i] = []
 	for cell_value in _cells.keys():
@@ -249,13 +325,43 @@ func advance_growth_one_day() -> void:
 		var was_watered := bool(data.get(KEY_WATERED_TODAY, false))
 		var changed := false
 		var crop_id := StringName(data.get(KEY_CROP_ID, &""))
-		if was_watered and crop_id != &"":
+		var fertilized := bool(data.get(KEY_FERTILIZED, false))
+		if crop_id != &"":
 			var definition := _get_crop_definition(crop_id)
 			if definition != null:
 				var old_stage := int(data.get(KEY_GROWTH_STAGE, -1))
-				var new_stage := mini(old_stage + 1, definition.get_mature_stage())
-				if new_stage != old_stage:
-					data[KEY_GROWTH_STAGE] = new_stage
+				if was_watered:
+					var new_stage := mini(old_stage + 1, definition.get_mature_stage())
+					if new_stage != old_stage:
+						data[KEY_GROWTH_STAGE] = new_stage
+						changed = true
+					# Fertilized care earns quality only on the first growth
+					# step (stage 0 -> 1): fertilize-before-planting plus
+					# first watering earns Gold; later fertilizer or a
+					# missed day caps the crop at Silver.
+					if fertilized and old_stage == 0:
+						var q := mini(2, int(data.get(KEY_QUALITY, 0)) + 1)
+						if q != int(data.get(KEY_QUALITY, 0)):
+							data[KEY_QUALITY] = q
+							changed = true
+				elif old_stage < definition.get_mature_stage():
+					# Missed watering while growing: quality decays to the
+					# fertilized floor (Silver) or Normal.
+					var floor_q := 1 if fertilized else 0
+					var q2 := maxi(floor_q, int(data.get(KEY_QUALITY, 0)) - 1)
+					if q2 != int(data.get(KEY_QUALITY, 0)):
+						data[KEY_QUALITY] = q2
+						changed = true
+		# Fruit trees age by day regardless of watering.
+		if StringName(data.get(KEY_TREE_ID, &"")) != &"":
+			var tstage := int(data.get(KEY_TREE_STAGE, -1))
+			if tstage >= 0 and tstage < 2:
+				data[KEY_TREE_STAGE] = tstage + 1
+				changed = true
+			elif tstage == 2 and not bool(data.get(KEY_FRUIT_READY, false)):
+				var last_fruit := int(data.get(KEY_LAST_FRUIT_DAY, -3))
+				if new_day >= 0 and new_day - last_fruit >= 3:
+					data[KEY_FRUIT_READY] = true
 					changed = true
 		if was_watered:
 			data[KEY_WATERED_TODAY] = false
@@ -273,6 +379,7 @@ func get_snapshot() -> Dictionary:
 		var cell := cell_value as Vector2i
 		var data := (_cells[cell] as Dictionary).duplicate()
 		data[KEY_CROP_ID] = str(StringName(data.get(KEY_CROP_ID, &"")))
+		data[KEY_TREE_ID] = str(StringName(data.get(KEY_TREE_ID, &"")))
 		cells["%d,%d" % [cell.x, cell.y]] = data
 	return {
 		"version": SNAPSHOT_VERSION,
@@ -302,6 +409,12 @@ func load_snapshot(snapshot: Dictionary) -> bool:
 		data[KEY_CROP_ID] = StringName(str(serialized.get(KEY_CROP_ID, "")))
 		data[KEY_GROWTH_STAGE] = int(serialized.get(KEY_GROWTH_STAGE, -1))
 		data[KEY_WATERED_TODAY] = bool(serialized.get(KEY_WATERED_TODAY, false))
+		data[KEY_QUALITY] = clampi(int(serialized.get(KEY_QUALITY, 0)), 0, 2)
+		data[KEY_FERTILIZED] = bool(serialized.get(KEY_FERTILIZED, false))
+		data[KEY_TREE_ID] = StringName(str(serialized.get(KEY_TREE_ID, "")))
+		data[KEY_TREE_STAGE] = int(serialized.get(KEY_TREE_STAGE, -1))
+		data[KEY_FRUIT_READY] = bool(serialized.get(KEY_FRUIT_READY, false))
+		data[KEY_LAST_FRUIT_DAY] = int(serialized.get(KEY_LAST_FRUIT_DAY, -3))
 		_cells[cell] = data
 	grid_reset.emit()
 	return true
@@ -336,15 +449,64 @@ func apply_cell_snapshot(cell: Vector2i, serialized) -> bool:
 			return false
 		if growth_stage < 0 or growth_stage > definition.get_mature_stage():
 			return false
-	_ensure_initialized()
-	_cells[cell] = {
+	var candidate := {
 		KEY_TERRAIN: terrain,
 		KEY_TILLED: tilled,
 		KEY_CROP_ID: crop_id,
 		KEY_GROWTH_STAGE: growth_stage,
 		KEY_WATERED_TODAY: watered,
+		KEY_QUALITY: int(serialized.get(KEY_QUALITY, 0)),
+		KEY_FERTILIZED: bool(serialized.get(KEY_FERTILIZED, false)),
+		KEY_TREE_ID: StringName(str(serialized.get(KEY_TREE_ID, ""))),
+		KEY_TREE_STAGE: int(serialized.get(KEY_TREE_STAGE, -1)),
+		KEY_FRUIT_READY: bool(serialized.get(KEY_FRUIT_READY, false)),
+		KEY_LAST_FRUIT_DAY: int(serialized.get(KEY_LAST_FRUIT_DAY, -3)),
 	}
+	if not _optional_cell_ok(candidate, terrain, crop_id):
+		return false
+	_ensure_initialized()
+	_cells[cell] = candidate
 	cell_changed.emit(cell)
+	return true
+
+## Validates F4 optional cell keys when present (absent = defaults,
+## legacy-compatible). Shared by validate_snapshot and cell replication.
+func _optional_cell_ok(data: Dictionary, terrain: int, crop_id: StringName) -> bool:
+	var quality_v = data.get(KEY_QUALITY, 0)
+	if not (quality_v is int or quality_v is float) or not is_finite(float(quality_v)):
+		return false
+	var q := int(quality_v)
+	if float(quality_v) != float(q) or q < 0 or q > 2:
+		return false
+	if not (data.get(KEY_FERTILIZED, false) is bool):
+		return false
+	var tree_id := StringName(str(data.get(KEY_TREE_ID, &"")))
+	var tstage_v = data.get(KEY_TREE_STAGE, -1)
+	if not (tstage_v is int or tstage_v is float) or not is_finite(float(tstage_v)):
+		return false
+	var tstage := int(tstage_v)
+	if float(tstage_v) != float(tstage):
+		return false
+	if tree_id == &"":
+		if tstage != -1:
+			return false
+	else:
+		if not TREE_TYPES.has(tree_id):
+			return false
+		if tstage < 0 or tstage > 2:
+			return false
+		if terrain == Terrain.SOIL_BED or terrain == Terrain.BLOCKED:
+			return false
+		if crop_id != &"":
+			return false
+	var ready_v = data.get(KEY_FRUIT_READY, false)
+	if not (ready_v is bool):
+		return false
+	if bool(ready_v) and tstage != 2:
+		return false
+	var last_v = data.get(KEY_LAST_FRUIT_DAY, -3)
+	if not (last_v is int or last_v is float) or not is_finite(float(last_v)):
+		return false
 	return true
 
 func validate_snapshot(snapshot) -> bool:
@@ -391,6 +553,8 @@ func validate_snapshot(snapshot) -> bool:
 				return false
 			if growth_stage < 0 or growth_stage > definition.get_mature_stage():
 				return false
+		if not _optional_cell_ok(serialized, terrain, crop_id):
+			return false
 	return true
 
 func _parse_snapshot_grid_size(value) -> Vector2i:
@@ -423,6 +587,12 @@ func _make_cell(terrain: int) -> Dictionary:
 		KEY_CROP_ID: &"",
 		KEY_GROWTH_STAGE: -1,
 		KEY_WATERED_TODAY: false,
+		KEY_QUALITY: 0,
+		KEY_FERTILIZED: false,
+		KEY_TREE_ID: &"",
+		KEY_TREE_STAGE: -1,
+		KEY_FRUIT_READY: false,
+		KEY_LAST_FRUIT_DAY: -3,
 	}
 
 func _ensure_initialized() -> void:

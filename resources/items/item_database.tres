@@ -31,8 +31,25 @@
 [ext_resource type="Resource" path="res://resources/items/tools/steel_hoe.tres" id="29_shoe"]
 [ext_resource type="Resource" path="res://resources/items/tools/copper_watering_can.tres" id="30_ccan"]
 [ext_resource type="Resource" path="res://resources/items/tools/steel_watering_can.tres" id="31_scan"]
+[ext_resource type="Resource" path="res://resources/items/materials/fertilizer.tres" id="32_fert"]
+[ext_resource type="Resource" path="res://resources/items/seeds/apple_sapling.tres" id="33_asap"]
+[ext_resource type="Resource" path="res://resources/items/seeds/orange_sapling.tres" id="34_osap"]
+[ext_resource type="Resource" path="res://resources/items/crops/apple.tres" id="35_appl"]
+[ext_resource type="Resource" path="res://resources/items/crops/orange.tres" id="36_oran"]
+[ext_resource type="Resource" path="res://resources/items/crops/carrot_silver.tres" id="37_csil"]
+[ext_resource type="Resource" path="res://resources/items/crops/carrot_gold.tres" id="38_cgol"]
+[ext_resource type="Resource" path="res://resources/items/crops/turnip_silver.tres" id="39_tsil"]
+[ext_resource type="Resource" path="res://resources/items/crops/turnip_gold.tres" id="40_tgol"]
+[ext_resource type="Resource" path="res://resources/items/crops/tomato_silver.tres" id="41_tsil"]
+[ext_resource type="Resource" path="res://resources/items/crops/tomato_gold.tres" id="42_tgol"]
+[ext_resource type="Resource" path="res://resources/items/crops/wheat_silver.tres" id="43_wsil"]
+[ext_resource type="Resource" path="res://resources/items/crops/wheat_gold.tres" id="44_wgol"]
+[ext_resource type="Resource" path="res://resources/items/crops/pumpkin_silver.tres" id="45_psil"]
+[ext_resource type="Resource" path="res://resources/items/crops/pumpkin_gold.tres" id="46_pgol"]
+[ext_resource type="Resource" path="res://resources/items/crops/cabbage_silver.tres" id="47_csil"]
+[ext_resource type="Resource" path="res://resources/items/crops/cabbage_gold.tres" id="48_cgol"]
 
 [resource]
 script = ExtResource("14_0ramv")
-items = Array[ExtResource("5_hfsjq")]([ExtResource("6_hwuas"), ExtResource("7_ang3n"), ExtResource("8_ivxv1"), ExtResource("9_max6y"), ExtResource("10_eehii"), ExtResource("11_6sdig"), ExtResource("12_fy04x"), ExtResource("13_ea2w3"), ExtResource("18_wseed"), ExtResource("19_wheat"), ExtResource("20_pseed"), ExtResource("21_pumpk"), ExtResource("22_cseed"), ExtResource("23_cabb"), ExtResource("24_ppie"), ExtResource("25_stew"), ExtResource("26_tjar"), ExtResource("27_fodd"), ExtResource("28_choe"), ExtResource("29_shoe"), ExtResource("30_ccan"), ExtResource("31_scan")])
+items = Array[ExtResource("5_hfsjq")]([ExtResource("6_hwuas"), ExtResource("7_ang3n"), ExtResource("8_ivxv1"), ExtResource("9_max6y"), ExtResource("10_eehii"), ExtResource("11_6sdig"), ExtResource("12_fy04x"), ExtResource("13_ea2w3"), ExtResource("18_wseed"), ExtResource("19_wheat"), ExtResource("20_pseed"), ExtResource("21_pumpk"), ExtResource("22_cseed"), ExtResource("23_cabb"), ExtResource("24_ppie"), ExtResource("25_stew"), ExtResource("26_tjar"), ExtResource("27_fodd"), ExtResource("28_choe"), ExtResource("29_shoe"), ExtResource("30_ccan"), ExtResource("31_scan"), ExtResource("32_fert"), ExtResource("33_asap"), ExtResource("34_osap"), ExtResource("35_appl"), ExtResource("36_oran"), ExtResource("37_csil"), ExtResource("38_cgol"), ExtResource("39_tsil"), ExtResource("40_tgol"), ExtResource("41_tsil"), ExtResource("42_tgol"), ExtResource("43_wsil"), ExtResource("44_wgol"), ExtResource("45_psil"), ExtResource("46_pgol"), ExtResource("47_csil"), ExtResource("48_cgol")])
 crops = Array[ExtResource("1_y0px8")]([ExtResource("2_1iuyi"), ExtResource("3_6afha"), ExtResource("4_6rp14"), ExtResource("15_wheat"), ExtResource("16_pumpk"), ExtResource("17_cabb")])

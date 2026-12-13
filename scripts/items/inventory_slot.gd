@@ -53,6 +53,7 @@ func set_empty(key_text: String = "", selected: bool = false) -> void:
 	if _icon != null:
 		_icon.texture = null
 		_icon.visible = false
+		_icon.modulate = Color.WHITE
 	if _fallback_label != null:
 		_fallback_label.text = ""
 		_fallback_label.visible = false
@@ -95,6 +96,14 @@ func set_item(definition: ItemDefinition, quantity: int, selected: bool = false,
 	_quantity_label.visible = quantity > 1
 	_key_label.text = key_text
 	_key_label.visible = key_text != ""
+	# Quality tint on the icon only (slot modulate stays free for menu highlights).
+	if _icon != null:
+		if str(definition.id).ends_with("_silver"):
+			_icon.modulate = Color(1.12, 1.15, 1.25)
+		elif str(definition.id).ends_with("_gold"):
+			_icon.modulate = Color(1.25, 1.08, 0.72)
+		else:
+			_icon.modulate = Color.WHITE
 	if _ready_done and previous_quantity > 0 and (quantity != previous_quantity or definition.id != previous_id):
 		_pop_slot(0.12)
 	set_selected(selected)

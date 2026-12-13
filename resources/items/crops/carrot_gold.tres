@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/farming/produce_icons/carrot.png" id="1_icon"]
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"carrot_gold"
+display_name = "Gold Carrot"
+description = "A golden-quality carrot, grown with extra care."
+icon = ExtResource("1_icon")
+category = 1
+max_stack = 20
+sell_price = 30

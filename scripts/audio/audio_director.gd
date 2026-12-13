@@ -300,6 +300,8 @@ func _on_action_completed(action: StringName, _cell: Vector2i) -> void:
 			play_sfx("coin")
 		FarmingManager.ACTION_EAT:
 			play_sfx("plant")
+		FarmingManager.ACTION_FERTILIZE:
+			play_sfx("plant")
 
 func _on_action_failed(_action: StringName, _cell: Vector2i, _reason: int) -> void:
 	play_sfx("error")

@@ -49,6 +49,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var grid: Node = farm.get_node("FarmGrid")
+	grid.set("database", load("res://resources/items/item_database.tres"))
 	var ground := farm.get_node("GroundLayer") as TileMapLayer
 	var soil := farm.get_node("SoilLayer") as TileMapLayer
 	var decor := farm.get_node("DecorationsLayer") as TileMapLayer
@@ -271,6 +272,7 @@ func _ready() -> void:
 		"res://resources/recipes/vegetable_stew.tres",
 		"res://resources/recipes/tomato_jar.tres",
 		"res://resources/recipes/fodder_bundle.tres",
+		"res://resources/recipes/compost.tres",
 	]:
 		recipe_list.append(load(recipe_path) as RecipeDefinition)
 	crafting_mgr.set("recipes", recipe_list)
@@ -329,6 +331,7 @@ func _ready() -> void:
 	if visualizer != null and visualizer.has_method("refresh_all"):
 		visualizer.set("tilled_dry_atlas_coords", [Vector2i(6, 1), Vector2i(6, 0)])
 		visualizer.set("tilled_watered_atlas_coords", [Vector2i(7, 0), Vector2i(7, 0)])
+		visualizer.set("fertilized_tilled_coords", [Vector2i(7, 0), Vector2i(7, 0)])
 		visualizer.set("untilled_atlas_coords", untilled_slots)
 		visualizer.call("refresh_all")
 	var out := PackedScene.new()

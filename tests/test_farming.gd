@@ -116,5 +116,67 @@ func _init() -> void:
 	_check(not om.validate_snapshot(dup_snap), "duplicate objective entries rejected")
 	om.free()
 
+	# --- Phase F4 quality / fertilizer / fruit trees (grid level) ---
+	var database := load("res://resources/items/item_database.tres") as ItemDatabase
+	_check(database != null and database.validate(), "database validates with F4 content")
+	var grid := FarmGrid.new()
+	grid.database = database
+	var soil_by_cell: Dictionary = {}
+	for gx in range(0, 6):
+		soil_by_cell[Vector2i(gx, 0)] = FarmGrid.Terrain.SOIL_BED
+	grid.initialize(Vector2i(40, 23), soil_by_cell)
+	# Normal carrot: no fertilizer -> quality stays 0 through growth.
+	_check(grid.till_cell(Vector2i(0, 0)) == FarmGrid.Result.OK, "grid tills normal cell")
+	_check(grid.plant_crop(Vector2i(0, 0), &"carrot") == FarmGrid.Result.OK, "grid plants normal carrot")
+	grid.water_cell(Vector2i(0, 0))
+	grid.advance_growth_one_day(2)
+	var ncell: Dictionary = grid.get_cell(Vector2i(0, 0))
+	_check(int(ncell["growth_stage"]) == 1 and int(ncell.get("quality", -1)) == 0, "unfertilized carrot grows at Normal quality")
+	# Fertilized carrot: Silver at plant, Gold after one watered advance.
+	_check(grid.till_cell(Vector2i(1, 0)) == FarmGrid.Result.OK, "grid tills fertilized cell")
+	_check(grid.apply_fertilizer(Vector2i(1, 0)), "fertilizer applies to tilled soil")
+	_check(not grid.apply_fertilizer(Vector2i(1, 0)), "second fertilizer application rejected")
+	_check(grid.plant_crop(Vector2i(1, 0), &"carrot") == FarmGrid.Result.OK, "fertilized carrot planted")
+	_check(int((grid.get_cell(Vector2i(1, 0)) as Dictionary)["quality"]) == 1, "fertilized planting starts at Silver")
+	grid.water_cell(Vector2i(1, 0))
+	grid.advance_growth_one_day(2)
+	_check(int((grid.get_cell(Vector2i(1, 0)) as Dictionary)["quality"]) == 2, "fertilized+watered advance raises quality to Gold")
+	# Missed watering decays toward the fertilized floor (Silver held).
+	_check(grid.till_cell(Vector2i(2, 0)) == FarmGrid.Result.OK, "grid tills decay-test cell")
+	grid.apply_fertilizer(Vector2i(2, 0))
+	_check(grid.plant_crop(Vector2i(2, 0), &"carrot") == FarmGrid.Result.OK, "decay-test carrot planted")
+	grid.advance_growth_one_day(3) # no watering this day
+	_check(int((grid.get_cell(Vector2i(2, 0)) as Dictionary)["quality"]) == 1, "missed watering decays to fertilized floor (Silver held)")
+	# Regrow resets quality + fertilizer (consumed cycle).
+	_check(grid.regrow_crop(Vector2i(1, 0), &"carrot", 1) == FarmGrid.Result.OK, "regrow_crop resets fertilized gold carrot")
+	var regrown: Dictionary = grid.get_cell(Vector2i(1, 0))
+	_check(int(regrown["quality"]) == 0 and not bool(regrown["fertilized"]), "regrow clears quality+fertilizer")
+	# Fruit tree lifecycle: plant day 2 -> mature day 4 -> fruit day 5.
+	_check(grid.plant_tree(Vector2i(10, 10), &"apple_tree", 2) == FarmGrid.Result.OK, "grid plants apple tree")
+	_check(grid.plant_tree(Vector2i(10, 10), &"apple_tree", 2) == FarmGrid.Result.CELL_OCCUPIED, "second tree on same cell rejected")
+	grid.advance_growth_one_day(3)
+	grid.advance_growth_one_day(4)
+	var tcell: Dictionary = grid.get_cell(Vector2i(10, 10))
+	_check(int(tcell["tree_stage"]) == 2 and not bool(tcell["fruit_ready"]), "tree mature at day 4, not yet fruiting")
+	grid.advance_growth_one_day(5)
+	_check(bool((grid.get_cell(Vector2i(10, 10)) as Dictionary)["fruit_ready"]), "fruit ready 3 days after planting")
+	_check(grid.harvest_fruit(Vector2i(10, 10), 5) == &"apple", "harvest_fruit returns apple")
+	_check(not bool((grid.get_cell(Vector2i(10, 10)) as Dictionary)["fruit_ready"]), "readiness cleared after harvest")
+	# Legacy snapshot (F4 keys stripped) still validates and loads defaults.
+	var snap: Dictionary = grid.get_snapshot()
+	_check(grid.validate_snapshot(snap), "F4 snapshot validates")
+	var stripped_cells: Dictionary = {}
+	for key in (snap["cells"] as Dictionary).keys():
+		var cell_data: Dictionary = (snap["cells"][key] as Dictionary).duplicate()
+		for opt_key in ["quality", "fertilized", "tree_id", "tree_stage", "fruit_ready", "last_fruit_day"]:
+			cell_data.erase(opt_key)
+		stripped_cells[key] = cell_data
+	var legacy_snap := {"version": 1, "grid_size": snap["grid_size"], "cells": stripped_cells}
+	_check(grid.validate_snapshot(legacy_snap), "legacy snapshot without F4 keys validates")
+	_check(grid.load_snapshot(legacy_snap), "legacy snapshot loads")
+	var loaded_cell: Dictionary = grid.get_cell(Vector2i(0, 0))
+	_check(int(loaded_cell.get("quality", -1)) == 0 and StringName(loaded_cell.get("tree_id", &"")) == &"", "legacy load defaults quality/tree keys")
+	grid.free()
+
 	print("TEST-FARMING %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(0 if _failures == 0 else 1)

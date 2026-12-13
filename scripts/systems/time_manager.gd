@@ -91,7 +91,7 @@ func _do_day_advance(new_minutes: int) -> void:
 	_is_advancing = true
 	_minute_accum = 0.0
 	if manager != null:
-		manager.advance_growth_one_day()
+		manager.advance_growth_one_day(_day + 1)
 	_day += 1
 	_minutes_since_midnight = new_minutes
 	# Sleep restores every player's energy (host copies; replicated).

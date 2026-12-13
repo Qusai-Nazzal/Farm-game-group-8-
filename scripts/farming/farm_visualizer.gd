@@ -14,6 +14,9 @@ const SWAY_COORDS := {}
 @export var farming_manager_path: NodePath = NodePath("../FarmingManager")
 @export var tilled_dry_atlas_coords: Array[Vector2i] = [Vector2i(0, 2), Vector2i(1, 2)]
 @export var tilled_watered_atlas_coords: Array[Vector2i] = [Vector2i(0, 3), Vector2i(1, 3)]
+## Fertilized tilled variants (dark compost soil); falls back to the
+## tilled dry/wet coords above while unset.
+@export var fertilized_tilled_coords: Array[Vector2i] = []
 ## Untilled variants indexed by (y % 4) * 2 + (x % 2); the builder sets
 ## these to the active soil TileSet's dirt tiles (defaults preserve the
 ## original computed (parity, y%4) behaviour).
@@ -26,6 +29,8 @@ var _player: Node2D
 var _farming_manager: FarmingManager
 var _target_highlight: Polygon2D
 var _mature_cells: Dictionary = {}
+var _tree_sprites: Dictionary = {}
+var _tree_textures: Dictionary = {}
 var _sway_phase: bool = false
 var _sway_timer: Timer
 
@@ -62,6 +67,14 @@ func refresh_cell(cell: Vector2i) -> void:
 		return
 
 	var data := _grid.get_cell(cell)
+	# Fruit trees (F4) render as managed sprites, never soil/crop tiles.
+	if StringName(data.get(FarmGrid.KEY_TREE_ID, &"")) != &"":
+		_sync_tree_sprite(cell, data)
+		_mature_cells.erase(cell)
+		_soil_layer.erase_cell(cell)
+		_decorations_layer.erase_cell(cell)
+		return
+	_clear_tree_sprite(cell)
 	var terrain := int(data.get(FarmGrid.KEY_TERRAIN, FarmGrid.Terrain.GRASS))
 	if terrain != FarmGrid.Terrain.SOIL_BED:
 		_mature_cells.erase(cell)
@@ -90,6 +103,57 @@ func refresh_cell(cell: Vector2i) -> void:
 	else:
 		_mature_cells.erase(cell)
 
+func _tree_texture(tree_id: StringName, stage: int) -> Texture2D:
+	var key := "%s:%d" % [str(tree_id), stage]
+	if _tree_textures.has(key):
+		return _tree_textures[key] as Texture2D
+	var tex: Texture2D = null
+	if stage == 0:
+		tex = load("res://assets/ui/icons/apple_sapling.png") as Texture2D
+	elif stage == 1:
+		tex = load("res://vendor/thetogi/StarterVillage/16x16/nature/tree_oak_small.png") as Texture2D
+	else:
+		var path := "res://vendor/thetogi/StarterVillage/16x16/nature/tree_apple.png" if tree_id == &"apple_tree" else "res://vendor/thetogi/StarterVillage/16x16/nature/tree_round_autumn.png"
+		tex = load(path) as Texture2D
+	_tree_textures[key] = tex
+	return tex
+
+func _sync_tree_sprite(cell: Vector2i, data: Dictionary) -> void:
+	var tree_id := StringName(data.get(FarmGrid.KEY_TREE_ID, &""))
+	var stage: int = clampi(int(data.get(FarmGrid.KEY_TREE_STAGE, 0)), 0, 2)
+	var tex := _tree_texture(tree_id, stage)
+	if tex == null:
+		return
+	var spr := _tree_sprites.get(cell) as Sprite2D
+	if spr == null or not is_instance_valid(spr):
+		spr = Sprite2D.new()
+		spr.name = "FruitTree_%d_%d" % [cell.x, cell.y]
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		get_parent().add_child(spr)
+		_tree_sprites[cell] = spr
+	var scales: Array[float] = [1.0, 0.8, 1.0]
+	spr.texture = tex
+	spr.scale = Vector2.ONE * scales[stage]
+	var center: Vector2 = _grid.cell_to_world(cell)
+	spr.position = Vector2(center.x, center.y + 8.0 - tex.get_height() * scales[stage] / 2.0)
+	var overlay := spr.get_node_or_null("FruitOverlay") as Sprite2D
+	if overlay == null:
+		overlay = Sprite2D.new()
+		overlay.name = "FruitOverlay"
+		overlay.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		overlay.texture = load("res://assets/ui/icons/fruit_overlay.png") as Texture2D
+		overlay.scale = Vector2(2, 2)
+		overlay.position = Vector2(0, -10)
+		spr.add_child(overlay)
+	overlay.visible = bool(data.get(FarmGrid.KEY_FRUIT_READY, false))
+
+func _clear_tree_sprite(cell: Vector2i) -> void:
+	var spr := _tree_sprites.get(cell) as Sprite2D
+	if spr != null:
+		_tree_sprites.erase(cell)
+		if is_instance_valid(spr):
+			spr.queue_free()
+
 func _get_soil_atlas_coord(cell: Vector2i, data: Dictionary) -> Vector2i:
 	var parity := absi(cell.x) % 2
 	if not bool(data.get(FarmGrid.KEY_TILLED, false)):
@@ -100,6 +164,8 @@ func _get_soil_atlas_coord(cell: Vector2i, data: Dictionary) -> Vector2i:
 		if untilled_index < untilled_atlas_coords.size():
 			return untilled_atlas_coords[untilled_index]
 		return Vector2i(parity, absi(cell.y) % 4)
+	if bool(data.get(FarmGrid.KEY_FERTILIZED, false)) and not fertilized_tilled_coords.is_empty():
+		return fertilized_tilled_coords[parity % fertilized_tilled_coords.size()]
 	if bool(data.get(FarmGrid.KEY_WATERED_TODAY, false)):
 		if not tilled_watered_atlas_coords.is_empty():
 			return tilled_watered_atlas_coords[parity % tilled_watered_atlas_coords.size()]

@@ -7,7 +7,6 @@
 [ext_resource type="PackedScene" path="res://scenes/player/PlayerCamera.tscn" id="4_2vybq"]
 [ext_resource type="Script" path="res://scripts/player/player_camera.gd" id="5_7qw0u"]
 [ext_resource type="Script" path="res://scripts/farming/farm_grid.gd" id="6_fgrid"]
-[ext_resource type="Resource" path="res://resources/items/item_database.tres" id="7_idb"]
 [ext_resource type="Script" path="res://scripts/farming/farming_manager.gd" id="8_fmgr"]
 [ext_resource type="Script" path="res://scripts/systems/economy_manager.gd" id="9_econ"]
 [ext_resource type="Script" path="res://scripts/farming/farm_visualizer.gd" id="10_fvis"]
@@ -51,13 +50,15 @@
 [ext_resource type="Texture2D" path="res://vendor/thetogi/StarterVillage/16x16/props/bench.png" id="43_kje1v"]
 [ext_resource type="Resource" path="res://resources/recipes/vegetable_stew.tres" id="44_rqppc"]
 [ext_resource type="Resource" path="res://resources/recipes/tomato_jar.tres" id="45_m558k"]
+[ext_resource type="Resource" path="res://resources/items/item_database.tres" id="45_ttx0g"]
 [ext_resource type="Resource" path="res://resources/recipes/fodder_bundle.tres" id="46_u22s6"]
+[ext_resource type="Resource" path="res://resources/recipes/compost.tres" id="50_u22s6"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_1awtf"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_ttx0g"]
 atlas = ExtResource("22_txx04")
 region = Rect2(0, 0, 16, 16)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_d3auh"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_a6kr3"]
 atlas = ExtResource("22_txx04")
 region = Rect2(0, 0, 16, 16)
 
@@ -88,7 +89,7 @@ tile_set = ExtResource("1_umcpx")
 
 [node name="FarmGrid" type="Node2D" parent="." unique_id=2100000001]
 script = ExtResource("6_fgrid")
-database = ExtResource("7_idb")
+database = ExtResource("45_ttx0g")
 
 [node name="EconomyManager" type="Node" parent="." unique_id=2100000002]
 script = ExtResource("9_econ")
@@ -162,13 +163,13 @@ color = Color(1, 0.95, 0.86, 1)
 [node name="Butterfly1" type="Sprite2D" parent="." unique_id=223863052]
 texture_filter = 1
 position = Vector2(150, 190)
-texture = SubResource("AtlasTexture_1awtf")
+texture = SubResource("AtlasTexture_ttx0g")
 script = ExtResource("23_opj5y")
 
 [node name="Butterfly2" type="Sprite2D" parent="." unique_id=621150928]
 texture_filter = 1
 position = Vector2(470, 130)
-texture = SubResource("AtlasTexture_d3auh")
+texture = SubResource("AtlasTexture_a6kr3")
 script = ExtResource("23_opj5y")
 
 [node name="ActionEffects" type="Node2D" parent="." unique_id=408092485]
@@ -482,8 +483,8 @@ texture = ExtResource("35_45ofw")
 
 [node name="CraftingManager" type="Node" parent="." unique_id=1112165523]
 script = ExtResource("41_sgwfx")
-database = ExtResource("7_idb")
-recipes = Array[ExtResource("42_r1j1x")]([ExtResource("43_5o7ep"), ExtResource("44_rqppc"), ExtResource("45_m558k"), ExtResource("46_u22s6")])
+database = ExtResource("45_ttx0g")
+recipes = Array[ExtResource("42_r1j1x")]([ExtResource("43_5o7ep"), ExtResource("44_rqppc"), ExtResource("45_m558k"), ExtResource("46_u22s6"), ExtResource("50_u22s6")])
 
 [node name="Workbench" type="Node2D" parent="." unique_id=1027593760]
 position = Vector2(470, 332)

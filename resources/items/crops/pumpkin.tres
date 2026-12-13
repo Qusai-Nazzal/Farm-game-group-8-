@@ -11,4 +11,4 @@ description = "A plump, heavy pumpkin."
 icon = ExtResource("1_icon")
 category = 1
 max_stack = 20
-sell_price = 55
+sell_price = 48

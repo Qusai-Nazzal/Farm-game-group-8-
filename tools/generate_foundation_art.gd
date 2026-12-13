@@ -1728,6 +1728,46 @@ func _make_tool_icons() -> void:
 		_px(im2, 13, 11, C("#5FB2DC"))
 		_save(im2, "assets/ui/icons/%s.png" % str(spec2[0]))
 
+func _make_farming_icons() -> void:
+	# E.F4 original icons (16x16): fertilizer bag, saplings, fruits, and
+	# the transparent fruit-ready overlay drawn over mature tree sprites.
+	var ink := C("#2E1B0E")
+	# Fertilizer bag: brown sack, tied top, green leaf mark.
+	var fert := _img(16, 16)
+	_rect(fert, 4, 3, 8, 3, C("#8A5A33"))
+	_rect(fert, 3, 6, 10, 8, C("#6E4520"))
+	_rect(fert, 3, 6, 10, 1, C("#54341A"))
+	_rect(fert, 3, 13, 10, 1, C("#54341A"))
+	_px(fert, 7, 4, C("#6FBF4A"))
+	_px(fert, 8, 3, C("#6FBF4A"))
+	_px(fert, 9, 4, C("#4E9434"))
+	_save(fert, "assets/ui/icons/fertilizer.png")
+	# Saplings: stem + two leaves over a soil mound; fruit dot by type.
+	for spec in [[&"apple_sapling", C("#D94F3D")], [&"orange_sapling", C("#F08A24")]]:
+		var sap := _img(16, 16)
+		_rect(sap, 3, 13, 10, 2, C("#8A5A33"))
+		_rect(sap, 7, 7, 2, 6, C("#6E4520"))
+		_blob(sap, 5, 6, 3, C("#4E9434"))
+		_blob(sap, 11, 5, 3, C("#6FBF4A"))
+		_px(sap, 11, 7, spec[1])
+		_px(sap, 5, 8, spec[1])
+		_save(sap, "assets/ui/icons/%s.png" % str(spec[0]))
+	# Fruits: round body, highlight, leaf + stem.
+	for spec2 in [[&"apple", C("#D94F3D"), C("#FF8A75")], [&"orange", C("#F08A24"), C("#FFB35C")]]:
+		var fr := _img(16, 16)
+		_blob(fr, 8, 10, 5, spec2[1])
+		_blob(fr, 6, 8, 2, spec2[2])
+		_rect(fr, 7, 3, 2, 3, C("#6E4520"))
+		_blob(fr, 10, 4, 2, C("#4E9434"))
+		_save(fr, "assets/ui/icons/%s.png" % str(spec2[0]))
+	# Fruit-ready overlay (transparent; red/orange dots over canopy area).
+	var overlay := _img(16, 16)
+	overlay.fill(Color(0, 0, 0, 0))
+	for dp in [Vector2i(3, 3), Vector2i(8, 2), Vector2i(12, 4), Vector2i(5, 7), Vector2i(10, 8), Vector2i(7, 11)]:
+		_px(overlay, dp.x, dp.y, C("#D94F3D"))
+		_px(overlay, dp.x, dp.y - 1, C("#FF8A75"))
+	_save(overlay, "assets/ui/icons/fruit_overlay.png")
+
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")
 	_save(_panel_texture(true), "assets/ui/panels/dialogue_panel.png")
@@ -1745,6 +1785,7 @@ func _init() -> void:
 	_make_menu_art_v3()
 	_make_crafting_icons()
 	_make_tool_icons()
+	_make_farming_icons()
 	_make_daypart_icons()
 	_make_farm_tiles()
 	_farmer_anim_sheet()

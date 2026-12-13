@@ -187,6 +187,8 @@ func _update_prompt() -> void:
 				var bench := _resolve_workbench()
 				if bench != null and bench.has_method("can_use_to_local_player") and bool(bench.call("can_use_to_local_player")):
 					text = "[E] Craft"
+				elif manager != null and manager.has_method("can_pick_fruit_at_target") and bool(manager.call("can_pick_fruit_at_target", player)):
+					text = "[E] Pick Fruit"
 	_set_prompt_text(text)
 
 func _player_input_enabled(player: Node) -> bool:
