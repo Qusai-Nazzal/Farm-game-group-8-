@@ -133,6 +133,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _try_harvest_target():
 			get_viewport().set_input_as_handled()
 			return
+		if _try_animal_interact():
+			get_viewport().set_input_as_handled()
+			return
 		interaction_requested.emit()
 		get_viewport().set_input_as_handled()
 
@@ -245,6 +248,25 @@ func _try_harvest_target() -> bool:
 		return false
 	var cell := manager.get_target_cell(self)
 	return manager.harvest_cell(self, cell, _inventory) == FarmingManager.Result.OK
+
+func _try_animal_interact() -> bool:
+	var manager := _get_farming_manager()
+	if manager == null or manager.get_parent() == null:
+		return false
+	var animals := manager.get_parent().get_node_or_null("AnimalManager")
+	if animals == null or not animals.has_method("find_interact_chicken"):
+		return false
+	var ch: Dictionary = animals.call("find_interact_chicken", self)
+	if ch.is_empty():
+		return false
+	if _game_mode() == 2:
+		var cid := StringName(str(ch.get("id", &"")))
+		if bool(ch.get("egg_ready", false)):
+			animals.rpc_id(1, "request_collect", cid)
+		else:
+			animals.rpc_id(1, "request_pet", cid)
+		return true
+	return bool(animals.call("try_interact", self))
 
 func _get_farming_manager() -> FarmingManager:
 	if _farming_manager == null:

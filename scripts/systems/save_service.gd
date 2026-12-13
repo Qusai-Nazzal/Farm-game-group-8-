@@ -75,6 +75,9 @@ func _capture_single_snapshot() -> Dictionary:
 	var oliver_service := _resolve_oliver_service()
 	if oliver_service != null:
 		result["oliver_memory"] = oliver_service.call("get_memory_snapshot_for_slot", "host")
+	var animals := _resolve_animal_manager()
+	if animals != null:
+		result["animals"] = animals.call("get_snapshot")
 	return result
 
 func _capture_multiplayer_snapshot() -> Dictionary:
@@ -97,6 +100,7 @@ func _capture_multiplayer_snapshot() -> Dictionary:
 			push_warning("SaveService multiplayer capture refused while client is synchronizing.")
 			return {}
 	var oliver_service := _resolve_oliver_service()
+	var animals_manager := _resolve_animal_manager()
 	var host_entry := {"role": "host", "inventory": _inventory.get_snapshot(), "player": _player.get_snapshot()}
 	var client_entry := {"role": "client", "inventory": client_inventory.get_snapshot(), "player": client_player.call("get_snapshot")}
 	if oliver_service != null:
@@ -111,12 +115,18 @@ func _capture_multiplayer_snapshot() -> Dictionary:
 		"objective": _objective_manager.get_snapshot(),
 		"day_summary": _day_summary_manager.get_snapshot(),
 		"players": [host_entry, client_entry],
+		"animals": animals_manager.call("get_snapshot") if animals_manager != null else {},
 	}
 
 func _resolve_oliver_service() -> Node:
 	if not is_inside_tree():
 		return null
 	return get_node_or_null("../Farm/OliverService")
+
+func _resolve_animal_manager() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_node_or_null("../Farm/AnimalManager")
 
 func _resolve_client_player() -> Node:
 	if _grid == null or not is_inside_tree():
@@ -147,6 +157,10 @@ func validate_snapshot(envelope) -> bool:
 	if envelope.has("oliver_memory"):
 		var oliver_service := _resolve_oliver_service()
 		if oliver_service == null or not bool(oliver_service.call("validate_memory_snapshot", envelope.get("oliver_memory"))):
+			return false
+	if envelope.has("animals"):
+		var animals := _resolve_animal_manager()
+		if animals == null or not bool(animals.call("validate_snapshot", envelope.get("animals"))):
 			return false
 	if not _resolve_all():
 		return false
@@ -232,6 +246,10 @@ func _validate_multiplayer_snapshot(envelope) -> bool:
 		return false
 	if not _day_summary_manager.validate_snapshot(envelope.get("day_summary")):
 		return false
+	if envelope.has("animals"):
+		var animals := _resolve_animal_manager()
+		if animals == null or not bool(animals.call("validate_snapshot", envelope.get("animals"))):
+			return false
 	var players = envelope.get("players")
 	if not (players is Array) or players.size() != 2:
 		return false
@@ -265,6 +283,10 @@ func _apply_multiplayer_snapshot(envelope: Dictionary) -> bool:
 		return false
 	if not _day_summary_manager.load_snapshot(envelope.get("day_summary")):
 		return false
+	if envelope.has("animals"):
+		var animals_mp := _resolve_animal_manager()
+		if animals_mp != null:
+			animals_mp.call("load_snapshot", envelope.get("animals"))
 	var players: Array = envelope.get("players", [])
 	var host_entry: Dictionary = players[0]
 	var client_entry: Dictionary = players[1]
@@ -464,6 +486,9 @@ func _apply_snapshot(envelope: Dictionary) -> bool:
 	if oliver_service != null:
 		# Legacy saves without the section reset to a clean default record.
 		oliver_service.call("load_memory_snapshot_for_slot", "host", envelope.get("oliver_memory", {}))
+	var animals := _resolve_animal_manager()
+	if animals != null and envelope.has("animals"):
+		animals.call("load_snapshot", envelope.get("animals"))
 	return true
 
 func _resolve_all() -> bool:

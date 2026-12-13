@@ -242,6 +242,16 @@ func _make_sfx() -> void:
 	var err := _sfx_buffer(0.12)
 	_add_tone(err, 0.0, 0.08, 145.0, 0.22, 1, 0.003, 0.05)
 	_write_wav("assets/audio/sfx/error.wav", err)
+	# chicken cluck: two descending chirps (pet feedback, all peers)
+	var cluck := _sfx_buffer(0.34)
+	_add_sweep(cluck, 0.0, 0.08, 720.0, 430.0, 0.30, 0.004, 0.05)
+	_add_sweep(cluck, 0.11, 0.09, 690.0, 400.0, 0.26, 0.004, 0.06)
+	_write_wav("assets/audio/sfx/cluck.wav", cluck)
+	# egg pop: soft rising blip (collection feedback, all peers)
+	var egg_pop := _sfx_buffer(0.22)
+	_add_sweep(egg_pop, 0.0, 0.09, 380.0, 720.0, 0.24, 0.004, 0.06)
+	_add_tone(egg_pop, 0.05, 0.14, _midi(84), 0.08, 0, 0.004, 0.12)
+	_write_wav("assets/audio/sfx/egg_pop.wav", egg_pop)
 
 func _init() -> void:
 	_write_wav("assets/audio/music/menu.wav", _music(92.0, false))

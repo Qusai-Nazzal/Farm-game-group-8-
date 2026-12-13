@@ -178,5 +178,22 @@ func _init() -> void:
 	_check(int(loaded_cell.get("quality", -1)) == 0 and StringName(loaded_cell.get("tree_id", &"")) == &"", "legacy load defaults quality/tree keys")
 	grid.free()
 
+	# --- Phase F5 chickens (manager snapshot level) ---
+	var animals := AnimalManager.new()
+	_check(animals.get_chickens().size() == 3, "flock of three created")
+	var asnap: Dictionary = animals.get_snapshot()
+	_check(animals.validate_snapshot(asnap), "default animal snapshot validates")
+	_check(animals.load_snapshot(asnap), "animal snapshot loads")
+	_check(not animals.validate_snapshot({"chickens": []}), "wrong flock size rejected")
+	var dup_chickens: Array = (asnap["chickens"] as Array).duplicate()
+	(dup_chickens[1] as Dictionary)["id"] = str(AnimalManager.CHICKEN_IDS[0])
+	_check(not animals.validate_snapshot({"chickens": dup_chickens}), "duplicate chicken id rejected")
+	var collect_def := ObjectiveDefinition.new()
+	collect_def.objective_id = &"collect_eggs"
+	collect_def.action = &"collect"
+	collect_def.target_count = 3
+	_check(collect_def.is_valid(), "collect objective definition valid")
+	animals.free()
+
 	print("TEST-FARMING %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(0 if _failures == 0 else 1)

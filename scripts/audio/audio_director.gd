@@ -30,6 +30,8 @@ const SFX_FILES := {
 	"send": "res://assets/audio/sfx/send.wav",
 	"day_chime": "res://assets/audio/sfx/day_chime.wav",
 	"error": "res://assets/audio/sfx/error.wav",
+	"cluck": "res://assets/audio/sfx/cluck.wav",
+	"egg_pop": "res://assets/audio/sfx/egg_pop.wav",
 }
 
 var _volumes: Dictionary = {}

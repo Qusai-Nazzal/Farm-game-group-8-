@@ -289,6 +289,15 @@ func _on_craft_completed(recipe_id: StringName) -> void:
 		if def != null and def.action == &"craft" and def.is_valid() and def.matches_item(recipe.output_item_id):
 			_add_progress(def, recipe.output_quantity)
 
+func _on_egg_collected(chicken_id: StringName, egg_id: StringName, quantity: int) -> void:
+	if _is_client_replica():
+		return
+	_ensure_states()
+	for def_v in _active_definitions():
+		var def := def_v as ObjectiveDefinition
+		if def != null and def.action == &"collect" and def.is_valid() and def.matches_item(egg_id):
+			_add_progress(def, maxi(1, quantity))
+
 @rpc("authority", "call_remote")
 func _receive_objective_snapshot(snapshot: Dictionary) -> void:
 	if multiplayer.is_server():
@@ -336,6 +345,7 @@ func _connect_signals() -> void:
 	var cm := _resolve_crafting_manager()
 	if cm != null and cm.has_signal("craft_completed") and not cm.is_connected("craft_completed", _on_craft_completed):
 		cm.connect("craft_completed", _on_craft_completed)
+	_resolve_animal_manager()
 
 func _get_farming_manager() -> FarmingManager:
 	if _farming_manager == null and is_inside_tree():
@@ -343,6 +353,12 @@ func _get_farming_manager() -> FarmingManager:
 		if _farming_manager != null:
 			_connect_signals()
 	return _farming_manager
+
+func _resolve_animal_manager() -> Node:
+	var animals := get_node_or_null("../AnimalManager")
+	if animals != null and animals.has_signal("egg_collected") and not animals.is_connected("egg_collected", _on_egg_collected):
+		animals.connect("egg_collected", _on_egg_collected)
+	return animals
 
 func _resolve_crafting_manager() -> Node:
 	if _crafting_manager != null:

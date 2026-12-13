@@ -241,6 +241,37 @@ func _ready() -> void:
 		if grid.is_in_bounds(hay_cell) and int(grid.call("get_terrain", hay_cell)) == 0:
 			var hay_bottom: Vector2 = grid.call("cell_to_world", hay_cell) + Vector2(0, 8)
 			_add_dressing_sprite(farm, "HayProp", VENDOR + "/props/hay_bale.png", hay_bottom)
+	# Chicken coop (F5): fenced SW yard (cells x0..6, y17..22) with a gate
+	# gap on the east fence at (6,20); nesting crates + hay + gate sign;
+	# the scene-owned AnimalManager simulates the flock inside coop_rect.
+	var coop_fence: Array[Vector2i] = []
+	for cx in range(0, 7):
+		coop_fence.append(Vector2i(cx, 17))
+		coop_fence.append(Vector2i(cx, 22))
+	for cy in range(18, 22):
+		coop_fence.append(Vector2i(0, cy))
+		if cy != 20:
+			coop_fence.append(Vector2i(6, cy))
+	for fc2 in coop_fence:
+		collision.set_cell(fc2, 0, BLOCKER_COORD)
+		var is_coop_h := fc2.y == 17 or fc2.y == 22
+		var coop_fence_path := VENDOR + ("/props/fence_h.png" if is_coop_h else "/props/fence_v.png")
+		var coop_fence_center: Vector2 = grid.call("cell_to_world", fc2)
+		_add_dressing_sprite(farm, "CoopFence_%d_%d" % [fc2.x, fc2.y], coop_fence_path, coop_fence_center + Vector2(0, 7))
+	_add_dressing_sprite(farm, "NestCrate0", VENDOR + "/props/crate.png", grid.call("cell_to_world", Vector2i(1, 18)) + Vector2(0, 8))
+	_add_dressing_sprite(farm, "NestCrate1", VENDOR + "/props/crate.png", grid.call("cell_to_world", Vector2i(2, 18)) + Vector2(0, 8))
+	_add_dressing_sprite(farm, "NestCrate2", VENDOR + "/props/crate.png", grid.call("cell_to_world", Vector2i(1, 19)) + Vector2(0, 8))
+	_add_dressing_sprite(farm, "CoopHay", VENDOR + "/props/hay_bale.png", grid.call("cell_to_world", Vector2i(5, 18)) + Vector2(0, 8))
+	_add_dressing_sprite(farm, "CoopSign", VENDOR + "/props/signpost.png", grid.call("cell_to_world", Vector2i(6, 20)) + Vector2(0, 8))
+	var animal_mgr := farm.get_node_or_null("AnimalManager")
+	if animal_mgr == null:
+		animal_mgr = Node.new()
+		animal_mgr.name = "AnimalManager"
+		animal_mgr.set_script(load("res://scripts/animals/animal_manager.gd"))
+		farm.add_child(animal_mgr)
+		animal_mgr.owner = farm
+	animal_mgr.set("coop_rect", Rect2(10, 282, 76, 74))
+
 	# Objectives (F3): wire the definition list (harvest legacy first).
 	var objective_mgr := farm.get_node_or_null("ObjectiveManager")
 	if objective_mgr != null:
@@ -250,6 +281,7 @@ func _ready() -> void:
 			"res://resources/objectives/sell_produce.tres",
 			"res://resources/objectives/craft_first.tres",
 			"res://resources/objectives/earn_100.tres",
+			"res://resources/objectives/collect_eggs.tres",
 		]:
 			objective_list.append(load(objective_path) as ObjectiveDefinition)
 		objective_mgr.set("definitions", objective_list)
@@ -273,6 +305,7 @@ func _ready() -> void:
 		"res://resources/recipes/tomato_jar.tres",
 		"res://resources/recipes/fodder_bundle.tres",
 		"res://resources/recipes/compost.tres",
+		"res://resources/recipes/omelette.tres",
 	]:
 		recipe_list.append(load(recipe_path) as RecipeDefinition)
 	crafting_mgr.set("recipes", recipe_list)

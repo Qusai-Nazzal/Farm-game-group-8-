@@ -189,6 +189,8 @@ func _update_prompt() -> void:
 					text = "[E] Craft"
 				elif manager != null and manager.has_method("can_pick_fruit_at_target") and bool(manager.call("can_pick_fruit_at_target", player)):
 					text = "[E] Pick Fruit"
+				elif _animal_interact_prompt(manager) != "":
+					text = _animal_interact_prompt(manager)
 	_set_prompt_text(text)
 
 func _player_input_enabled(player: Node) -> bool:
@@ -199,6 +201,14 @@ func _resolve_oliver() -> Node:
 	if _oliver == null and not oliver_path.is_empty():
 		_oliver = get_node_or_null(oliver_path)
 	return _oliver
+
+func _animal_interact_prompt(manager: Node) -> String:
+	if manager == null or manager.get_parent() == null:
+		return ""
+	var animals := manager.get_parent().get_node_or_null("AnimalManager")
+	if animals == null or not animals.has_method("get_interact_prompt"):
+		return ""
+	return str(animals.call("get_interact_prompt", GameManager.get_local_player()))
 
 func _resolve_workbench() -> Node:
 	if _workbench == null and not workbench_path.is_empty():

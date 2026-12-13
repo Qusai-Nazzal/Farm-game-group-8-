@@ -1767,6 +1767,30 @@ func _make_farming_icons() -> void:
 		_px(overlay, dp.x, dp.y, C("#D94F3D"))
 		_px(overlay, dp.x, dp.y - 1, C("#FF8A75"))
 	_save(overlay, "assets/ui/icons/fruit_overlay.png")
+	# Egg: warm white oval with soft shading + highlight.
+	var egg := _img(16, 16)
+	_blob(egg, 8, 8, 4, C("#F5EEDC"))
+	_px(egg, 8, 4, C("#F5EEDC"))
+	_px(egg, 7, 6, C("#FFFFFF"))
+	_px(egg, 6, 8, C("#FFFFFF"))
+	_px(egg, 10, 11, C("#E3D7BC"))
+	_save(egg, "assets/ui/icons/egg.png")
+	# Omelette: grey plate, golden folded egg, tomato flecks.
+	var om := _img(16, 16)
+	_rect(om, 1, 9, 14, 3, C("#B9BDC4"))
+	_rect(om, 2, 11, 12, 1, C("#8E949D"))
+	_blob(om, 8, 8, 4, C("#F2C14E"))
+	_blob(om, 7, 7, 2, C("#F7D774"))
+	_px(om, 10, 9, C("#D94F3D"))
+	_px(om, 6, 10, C("#D94F3D"))
+	_save(om, "assets/ui/icons/omelette.png")
+	# Heart (pet feedback FX, transparent background).
+	var heart := _img(16, 16)
+	heart.fill(Color(0, 0, 0, 0))
+	for hp in [Vector2i(4, 4), Vector2i(5, 3), Vector2i(9, 3), Vector2i(10, 4), Vector2i(4, 5), Vector2i(10, 5), Vector2i(5, 6), Vector2i(9, 6), Vector2i(6, 8), Vector2i(8, 8), Vector2i(7, 9), Vector2i(7, 7)]:
+		_px(heart, hp.x, hp.y, C("#E8556B"))
+	_px(heart, 5, 4, C("#FFB3C0"))
+	_save(heart, "assets/ui/icons/heart.png")
 
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")

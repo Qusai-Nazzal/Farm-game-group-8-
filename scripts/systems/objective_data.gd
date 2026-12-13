@@ -11,7 +11,7 @@ extends Resource
 @export var target_count: int = 1
 @export var reward_money: int = 0
 
-const ACTIONS: Array[StringName] = [&"harvest", &"sell", &"craft", &"earn"]
+const ACTIONS: Array[StringName] = [&"harvest", &"sell", &"craft", &"earn", &"collect"]
 
 func is_valid() -> bool:
 	return objective_id != &"" and ACTIONS.has(action) and target_count > 0 and reward_money >= 0
