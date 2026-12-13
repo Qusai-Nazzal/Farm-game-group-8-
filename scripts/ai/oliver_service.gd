@@ -658,19 +658,24 @@ func _greeting_text_for_peer(peer_id: int) -> String:
 	if ctx.has("day"):
 		day_text = " Day %d, eh?" % int(ctx["day"])
 	var greeting_weather := int(ctx.get("weather", 0))
+	var has_weather_tail := false
 	if greeting_weather == 2:
 		day_text += " Rain today — good drinking weather for the crops."
+		has_weather_tail = true
 	elif greeting_weather == 3:
 		day_text += " Stormy out — mind yourself between showers."
+		has_weather_tail = true
 	elif int(ctx.get("season", 0)) == 3:
 		day_text += " Winter's here — the valley sleeps under the cold."
+		has_weather_tail = true
 	var rel: Dictionary = ctx.get("relationship", {})
 	var before := int(rel.get("conversations_before", 0))
 	if before >= 2:
 		return "Well hello there, friend! Back again — always good to see you.%s" % day_text
 	if before == 1:
 		return "Well hello again, friend! Good to see you back.%s" % day_text
-	return "Well hello there, friend! Name's Oliver — been farming this valley a good spell.%s Fine weather for growing, eh?" % day_text
+	var closing := "" if has_weather_tail else " Fine weather for growing, eh?"
+	return "Well hello there, friend! Name's Oliver — been farming this valley a good spell.%s%s" % [day_text, closing]
 
 func _respond_for_peer(text: String, peer_id: int) -> String:
 	return _respond(text, peer_id)

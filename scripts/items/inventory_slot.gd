@@ -40,6 +40,14 @@ const ICON_PATHS: Dictionary = {
 func _ready() -> void:
 	if custom_minimum_size == Vector2.ZERO:
 		custom_minimum_size = Vector2(32, 32)
+	# Quantity/key numerals must stay readable over item art.
+	for lbl in [_quantity_label, _key_label]:
+		if lbl != null:
+			lbl.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.04, 0.9))
+			lbl.add_theme_constant_override("outline_size", 3)
+			lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+			lbl.add_theme_constant_override("shadow_offset_x", 1)
+			lbl.add_theme_constant_override("shadow_offset_y", 1)
 	for item_key in ICON_PATHS.keys():
 		_icon_overrides[item_key] = load(ICON_PATHS[item_key]) as Texture2D
 	_apply_mouse_filters()

@@ -118,7 +118,7 @@ anchor_right = 1.0
 offset_left = -108.0
 offset_top = 44.0
 offset_right = -8.0
-offset_bottom = 62.0
+offset_bottom = 66.0
 mouse_filter = 2
 theme_type_variation = &"Card"
 
@@ -132,6 +132,7 @@ theme_override_constants/margin_bottom = 4
 
 [node name="EnergyFill" type="ColorRect" parent="HUDRoot/EnergyPanel/EnergyMargin" unique_id=2075316506]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.435, 0.749, 0.29, 1)
@@ -288,5 +289,9 @@ offset_right = -8.0
 offset_bottom = -4.0
 mouse_filter = 2
 theme_type_variation = &"Caption"
+theme_override_colors/font_color = Color(1, 0.95, 0.85, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.65)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
 text = "I Inventory  ·  B Shop  ·  N End Day  ·  Esc Pause"
 horizontal_alignment = 2

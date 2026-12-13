@@ -44,6 +44,7 @@ var _current_track: String = ""
 var _crossfade: Tween
 var _bindings: Array = []
 var _last_sfx: String = ""
+var _last_chime_day: int = -1
 var _last_hover_msec: int = 0
 var _sfx_players: Array = []
 var _handed_over: bool = false
@@ -219,6 +220,12 @@ func play_sfx(sfx_name: String) -> void:
 	_last_sfx = sfx_name
 	var player := AudioStreamPlayer.new()
 	player.stream = stream
+	# Per-effect trim for the two hottest clips (measured peaks).
+	match sfx_name:
+		"till":
+			player.volume_db = -3.0
+		"objective":
+			player.volume_db = -2.0
 	player.bus = "UI" if sfx_name in ["click", "hover", "confirm", "panel_open", "panel_close", "blip", "send"] else "SFX"
 	add_child(player)
 	_sfx_players.append(player)
@@ -251,6 +258,9 @@ func bind_to_current_scene() -> void:
 	var objective := scene.find_child("ObjectiveManager", true, false)
 	if objective != null:
 		_bind(objective, "objective_completed", Callable(self, "_on_objective_completed"))
+	var crafting := scene.find_child("CraftingManager", true, false)
+	if crafting != null:
+		_bind(crafting, "craft_completed", Callable(self, "_on_craft_completed"))
 	var day_cycle := scene.find_child("DayCycleManager", true, false)
 	if day_cycle != null:
 		_bind(day_cycle, "day_advanced", Callable(self, "_on_day_advanced"))
@@ -299,8 +309,10 @@ func _on_action_completed(action: StringName, _cell: Vector2i) -> void:
 			play_sfx("water")
 		FarmingManager.ACTION_HARVEST:
 			play_sfx("harvest")
-		&"buy", &"sell":
+		&"buy", &"sell", &"upgrade":
 			play_sfx("coin")
+		&"craft":
+			play_sfx("confirm")
 		FarmingManager.ACTION_EAT:
 			play_sfx("plant")
 		FarmingManager.ACTION_FERTILIZE:
@@ -309,10 +321,19 @@ func _on_action_completed(action: StringName, _cell: Vector2i) -> void:
 func _on_action_failed(_action: StringName, _cell: Vector2i, _reason: int) -> void:
 	play_sfx("error")
 
+func _on_craft_completed(_recipe_id: StringName) -> void:
+	play_sfx("confirm")
+
+
 func _on_objective_completed(_objective_id: StringName, _reward_money: int) -> void:
 	play_sfx("objective")
 
-func _on_day_advanced(_new_day: int) -> void:
+func _on_day_advanced(new_day: int) -> void:
+	# Clients receive a day snapshot every game minute (load_snapshot
+	# re-emits day_advanced); chime only on an actual day change.
+	if new_day == _last_chime_day:
+		return
+	_last_chime_day = new_day
 	play_sfx("day_chime")
 
 func _on_conversation_opened(_peer_id: int) -> void:

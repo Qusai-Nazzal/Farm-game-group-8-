@@ -155,7 +155,7 @@ func _refresh(force: bool) -> void:
 		elif not should_play and _rain_player.playing:
 			_rain_player.stop()
 		if _rain_player.playing:
-			_rain_player.volume_db = -14.0 if w == 3 else -20.0
+			_rain_player.volume_db = -6.0 if w == 3 else -10.0
 	_apply_season_tints(season)
 
 func _apply_season_tints(season: int) -> void:
