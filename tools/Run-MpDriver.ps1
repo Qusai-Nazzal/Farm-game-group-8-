@@ -4,7 +4,10 @@
   reports combined results. Cleans user://mp_test markers first.
 #>
 [CmdletBinding()]
-param([int]$TimeoutSeconds = 420)
+param(
+    [int]$TimeoutSeconds = 420,
+    [string]$Scene = 'res://tests/mp_driver.tscn'
+)
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -29,7 +32,7 @@ function Start-Role([string]$Role) {
     $log = Join-Path $root "mp_$Role.log"
     if (Test-Path $log) { Remove-Item $log -Force }
     $p = Start-Process -FilePath $godot `
-        -ArgumentList '--headless', '--path', $root, 'res://tests/mp_driver.tscn', '--', "--role=$Role" `
+        -ArgumentList '--headless', '--path', $root, $Scene, '--', "--role=$Role" `
         -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru
     Write-Host "started $Role pid=$($p.Id)"
     return $p

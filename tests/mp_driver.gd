@@ -732,8 +732,11 @@ func _run_client() -> void:
 	# the host process binding must remain untouched (separate InputMap).
 	var gm_client := _gm()
 	var binding_before := str(gm_client.call("get_binding_text", &"interact"))
+	# Toggle so reruns are not defeated by the persisted settings.cfg
+	# already containing last run's remap (shared user:// on this host).
+	var target_key := KEY_F7 if binding_before == "F6" else KEY_F6
 	var ev := InputEventKey.new()
-	ev.physical_keycode = KEY_F6
+	ev.physical_keycode = target_key
 	gm_client.call("set_binding", &"interact", ev)
 	var binding_after := str(gm_client.call("get_binding_text", &"interact"))
 	_check(binding_after != binding_before,
