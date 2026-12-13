@@ -657,6 +657,13 @@ func _greeting_text_for_peer(peer_id: int) -> String:
 	var day_text := ""
 	if ctx.has("day"):
 		day_text = " Day %d, eh?" % int(ctx["day"])
+	var greeting_weather := int(ctx.get("weather", 0))
+	if greeting_weather == 2:
+		day_text += " Rain today — good drinking weather for the crops."
+	elif greeting_weather == 3:
+		day_text += " Stormy out — mind yourself between showers."
+	elif int(ctx.get("season", 0)) == 3:
+		day_text += " Winter's here — the valley sleeps under the cold."
 	var rel: Dictionary = ctx.get("relationship", {})
 	var before := int(rel.get("conversations_before", 0))
 	if before >= 2:
@@ -685,6 +692,9 @@ func _respond(text: String, peer_id: int = -1) -> String:
 		return "No potatoes on this farm, friend — carrots, turnips and tomatoes are what grows here."
 	if lower.contains("how much") or lower.contains("cost") or lower.contains("price"):
 		return _price_reply(lower, ctx)
+	if lower.contains("weather") or lower.contains("rain") or lower.contains("snow") \
+			or lower.contains("storm") or lower.contains("season"):
+		return _weather_reply(ctx)
 	if lower.contains("how many days") or lower.contains("grow"):
 		return _growth_reply(lower, ctx)
 	if lower.contains("water"):
@@ -711,6 +721,25 @@ func _respond(text: String, peer_id: int = -1) -> String:
 		]
 		return tips[_turn_index % tips.size()]
 	return _fallback_line()
+
+## Weather/season small talk from the mirrored calendar context.
+func _weather_reply(ctx: Dictionary) -> String:
+	var weather := int(ctx.get("weather", 0))
+	var season := int(ctx.get("season", 0))
+	var day := int(ctx.get("day", 1))
+	var season_name: String = ["spring", "summer", "autumn", "winter"][clampi(season, 0, 3)]
+	if weather == 3:
+		return "Storm brewing over the valley today (day %d, %s). Mind the lightning between showers, friend." % [day, season_name]
+	if weather == 2:
+		return "Rain today (day %d, %s) — the fields drink deep and need no watering while it falls." % [day, season_name]
+	if season == 3:
+		return "Winter's grip on the valley (day %d). Fruit trees rest till spring, and turnips still brave the cold beds." % day
+	if season == 2:
+		return "Autumn now (day %d) — fruit trees go quiet for the season. Roots and stalks carry the farm through." % day
+	if weather == 1:
+		return "Cloudy over the fields today (day %d, %s). Soft light, steady work." % [day, season_name]
+	return "Fine %s weather today (day %d) — sun on the rows and a good breeze in the beans." % [season_name, day]
+
 
 func _price_reply(lower: String, ctx: Dictionary) -> String:
 	var prices: Dictionary = ctx.get("prices", {})
@@ -946,6 +975,12 @@ func _build_context(peer_id: int) -> Dictionary:
 	if day_cycle != null:
 		ctx["day"] = int(day_cycle.call("get_day"))
 		ctx["time"] = str(day_cycle.call("get_time_string"))
+		if day_cycle.has_method("get_weather"):
+			ctx["weather"] = int(day_cycle.call("get_weather"))
+		if day_cycle.has_method("get_season"):
+			ctx["season"] = int(day_cycle.call("get_season"))
+		if day_cycle.has_method("get_time_minutes"):
+			ctx["minutes"] = int(day_cycle.call("get_time_minutes"))
 	var economy := farm.get_node_or_null("EconomyManager")
 	if economy != null:
 		ctx["money"] = int(economy.call("get_money"))

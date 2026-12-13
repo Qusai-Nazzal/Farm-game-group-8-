@@ -3,14 +3,27 @@ extends Node2D
 ## Inference/conversation state lives in OliverService; this node only
 ## renders Oliver, shows the talk prompt, and forwards valid local
 ## interaction presses (facing + within range) as talk_requested.
+## Oliver also keeps a simple daily schedule: he ambles between spots
+## already on the farm (fields, well yard, coop, farmhouse) by daypart.
+## The position is presentation-only each peer derives it from the
+## mirrored clock, so no replication is needed; he never walks off
+## mid-conversation.
 
 signal talk_requested
 
 const INTERACT_RANGE := 44.0
+const WALK_SPEED := 26.0
+# Daypart spots on the existing farm layout (fields sign / well yard /
+# coop sign / farmhouse door).
+const SPOT_MORNING := Vector2(210, 250)
+const SPOT_DAY := Vector2(488, 300)
+const SPOT_EVENING := Vector2(104, 318)
+const SPOT_NIGHT := Vector2(556, 302)
 
 var _connected_player: Node
 var _t: float = 0.0
 var _service: Node
+var _day_cycle: Node
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _prompt: Node2D = $PromptMarker
@@ -33,6 +46,7 @@ func _is_dialogue_open() -> bool:
 	return _service != null and _service.has_method("is_conversation_open") and bool(_service.call("is_conversation_open"))
 
 func _physics_process(_delta: float) -> void:
+	_update_schedule(_delta)
 	var local_player := _resolve_local_player()
 	_ensure_signal_connected(local_player)
 	var near_player := local_player != null and _is_local_player_near(local_player)
@@ -40,6 +54,34 @@ func _physics_process(_delta: float) -> void:
 	if near_player and _prompt is Polygon2D:
 		var talkable := _is_facing_local_player(local_player)
 		(_prompt as Polygon2D).color = Color(0.95, 0.75, 0.25) if talkable else Color(0.85, 0.82, 0.7)
+
+## Amble toward the current daypart spot (stays put while talking).
+func _update_schedule(delta: float) -> void:
+	if _is_dialogue_open():
+		return
+	var target := _schedule_target()
+	var to_target := target - global_position
+	if to_target.length() <= 2.0:
+		return
+	global_position += to_target.normalized() * minf(WALK_SPEED * delta, to_target.length())
+	if _sprite != null and absf(to_target.x) > 1.0:
+		_sprite.flip_h = to_target.x < 0.0
+
+
+func _schedule_target() -> Vector2:
+	if _day_cycle == null and get_parent() != null:
+		_day_cycle = get_parent().get_node_or_null("DayCycleManager")
+	if _day_cycle == null or not _day_cycle.has_method("get_time_minutes"):
+		return global_position
+	var minutes := int(_day_cycle.call("get_time_minutes"))
+	if minutes >= 360 and minutes < 720:
+		return SPOT_MORNING
+	if minutes >= 720 and minutes < 1080:
+		return SPOT_DAY
+	if minutes >= 1080 and minutes < 1260:
+		return SPOT_EVENING
+	return SPOT_NIGHT
+
 
 func _resolve_local_player() -> Node:
 	if not is_inside_tree():

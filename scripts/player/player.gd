@@ -136,6 +136,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _try_animal_interact():
 			get_viewport().set_input_as_handled()
 			return
+		if _try_prop_interact():
+			get_viewport().set_input_as_handled()
+			return
 		interaction_requested.emit()
 		get_viewport().set_input_as_handled()
 
@@ -295,6 +298,96 @@ func _try_animal_interact() -> bool:
 			animals.rpc_id(1, "request_pet", cid)
 		return true
 	return bool(animals.call("try_interact", self))
+
+## Farm-prop interactions (well + field sign), mirroring the animal
+## pattern: near + facing checks run locally; the well's energy grant
+## is host-authoritative (RPC in coop-client, direct in SP/host).
+## Returns the prop under the local player's nose, or "".
+func find_prop_target() -> StringName:
+	var farm := get_parent()
+	if farm == null:
+		return &""
+	for prop_name in ["WellProp", "SignProp"]:
+		var prop := farm.get_node_or_null(prop_name) as Node2D
+		if prop == null:
+			continue
+		var dist := global_position.distance_to(prop.global_position)
+		if dist > 44.0:
+			continue
+		if dist > 14.0:
+			var facing := Vector2.DOWN
+			match _facing:
+				&"up":
+					facing = Vector2.UP
+				&"left":
+					facing = Vector2.LEFT
+				&"right":
+					facing = Vector2.RIGHT
+			var to_prop := (prop.global_position - global_position).normalized()
+			if facing.dot(to_prop) <= 0.25:
+				continue
+		return StringName(prop_name)
+	return &""
+
+
+## Read-only prompt query for HUD (mirrors AnimalManager's prompt).
+func get_prop_prompt() -> String:
+	match find_prop_target():
+		&"WellProp":
+			return "[E] Drink from the Well"
+		&"SignProp":
+			return "[E] Read Sign"
+	return ""
+
+
+func _try_prop_interact() -> bool:
+	var target := find_prop_target()
+	if target == &"":
+		return false
+	if target == &"WellProp":
+		if _game_mode() == 2:
+			var manager := _get_farming_manager()
+			if manager == null:
+				return false
+			manager.rpc_id(1, "request_drink_from_well")
+			_show_local_feedback("You drink deeply from the well.")
+		else:
+			if energy >= MAX_ENERGY:
+				_show_local_feedback("You're already refreshed — the water tastes sweet anyway.")
+			else:
+				energy = mini(MAX_ENERGY, energy + 25)
+				_show_local_feedback("You drink deeply from the well. (+%d energy)" % 25)
+		return true
+	_show_local_feedback(_sign_text())
+	return true
+
+
+func _sign_text() -> String:
+	var farm := get_parent()
+	var day_cycle := farm.get_node_or_null("DayCycleManager") if farm != null else null
+	var season := 0
+	var minutes := 360
+	if day_cycle != null:
+		if day_cycle.has_method("get_season"):
+			season = int(day_cycle.call("get_season"))
+		if day_cycle.has_method("get_time_minutes"):
+			minutes = int(day_cycle.call("get_time_minutes"))
+	var season_name: String = ["Spring", "Summer", "Autumn", "Winter"][clampi(season, 0, 3)]
+	if minutes >= 360 and minutes < 720:
+		return "Field sign: %s mornings — water before the sun climbs." % season_name
+	if minutes >= 720 and minutes < 1080:
+		return "Field sign: %s middays — the shop (B) rests stock at fair prices." % season_name
+	if minutes >= 1080 and minutes < 1260:
+		return "Field sign: %s evenings — pet the hens before dark; eggs come at dawn." % season_name
+	return "Field sign: %s nights — sleep (N) and let the fields dream." % season_name
+
+
+func _show_local_feedback(text: String) -> void:
+	var main_node := get_parent().get_parent() if get_parent() != null else null
+	var hud := main_node.get_node_or_null("HUD") if main_node != null else null
+	if hud != null and hud.has_method("_show_feedback"):
+		hud.call("_show_feedback", text)
+
 
 func _get_farming_manager() -> FarmingManager:
 	if _farming_manager == null:

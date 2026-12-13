@@ -230,6 +230,8 @@ func _update_prompt() -> void:
 					text = "[E] Pick Fruit"
 				elif _animal_interact_prompt(manager) != "":
 					text = _animal_interact_prompt(manager)
+				elif player.has_method("get_prop_prompt"):
+					text = str(player.call("get_prop_prompt"))
 	_set_prompt_text(text)
 
 func _player_input_enabled(player: Node) -> bool:

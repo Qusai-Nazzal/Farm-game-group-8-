@@ -630,6 +630,37 @@ func request_sell(item_id: StringName, quantity: int) -> void:
 		return
 	_run_authoritative_transaction(multiplayer.get_remote_sender_id(), false, item_id, quantity)
 
+
+## Well drink (host-authoritative energy): ready peer + spawned actor +
+## near/facing validated against the host's replica positions; the
+## energy grant rides the standard inventory snapshot reply.
+@rpc("any_peer", "call_remote")
+func request_drink_from_well() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0 or not _ready_peers.has(sender):
+		return
+	var actor := _resolve_sender_player(sender)
+	if actor == null or not (actor is Node2D):
+		return
+	var farm := get_parent()
+	var well := farm.get_node_or_null("WellProp") as Node2D if farm != null else null
+	if well == null:
+		return
+	var apos := (actor as Node2D).global_position
+	var dist := apos.distance_to(well.global_position)
+	if dist > 44.0:
+		return
+	if dist > 14.0:
+		var to_well := (well.global_position - apos).normalized()
+		if to_well.dot(_get_facing_vector(actor)) <= 0.25:
+			return
+	actor.set("energy", mini(Player.MAX_ENERGY, int(actor.get("energy")) + 25))
+	var inventory := _resolve_inventory(actor, null)
+	if inventory != null:
+		rpc_id(sender, "_receive_inventory_snapshot", _snapshot_with_energy(actor, inventory))
+
 func _run_authoritative_transaction(sender: int, is_buy: bool, item_id: StringName, quantity: int) -> void:
 	if sender <= 0 or not _ready_peers.has(sender):
 		return
