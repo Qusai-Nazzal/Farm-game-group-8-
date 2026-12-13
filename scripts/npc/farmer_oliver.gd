@@ -5,9 +5,10 @@ extends Node2D
 ## interaction presses (facing + within range) as talk_requested.
 ## Oliver also keeps a simple daily schedule: he ambles between spots
 ## already on the farm (fields, well yard, coop, farmhouse) by daypart.
-## The position is presentation-only each peer derives it from the
-## mirrored clock, so no replication is needed; he never walks off
-## mid-conversation.
+## The host simulates the walk and replicates position/flip (code-built
+## synchronizer like Player's), so every peer sees the SAME Oliver the
+## host validates dialogue range/facing against; clients never simulate
+## locally. He never walks off mid-conversation.
 
 signal talk_requested
 
@@ -27,6 +28,22 @@ var _day_cycle: Node
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _prompt: Node2D = $PromptMarker
+
+
+func _ready() -> void:
+	_setup_replication()
+
+
+func _setup_replication() -> void:
+	var synchronizer := MultiplayerSynchronizer.new()
+	# Deterministic name: replication paths are resolved per peer, and
+	# auto-generated unique names differ between host and client.
+	synchronizer.name = "MultiplayerSynchronizer"
+	var config := SceneReplicationConfig.new()
+	config.add_property(NodePath(".:position"))
+	config.add_property(NodePath("AnimatedSprite2D:flip_h"))
+	synchronizer.replication_config = config
+	add_child(synchronizer)
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -56,7 +73,10 @@ func _physics_process(_delta: float) -> void:
 		(_prompt as Polygon2D).color = Color(0.95, 0.75, 0.25) if talkable else Color(0.85, 0.82, 0.7)
 
 ## Amble toward the current daypart spot (stays put while talking).
+## Host/SP only: coop clients receive the replicated position.
 func _update_schedule(delta: float) -> void:
+	if _is_client_replica():
+		return
 	if _is_dialogue_open():
 		return
 	var target := _schedule_target()
@@ -81,6 +101,15 @@ func _schedule_target() -> Vector2:
 	if minutes >= 1080 and minutes < 1260:
 		return SPOT_EVENING
 	return SPOT_NIGHT
+
+
+func _is_client_replica() -> bool:
+	if not is_inside_tree():
+		return false
+	var gm := get_tree().root.get_node_or_null("GameManager")
+	if gm == null:
+		return false
+	return int(gm.get("current_mode")) == 2 and not multiplayer.is_server()
 
 
 func _resolve_local_player() -> Node:

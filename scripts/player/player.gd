@@ -105,6 +105,9 @@ func _physics_process(delta: float) -> void:
 	var change_rate := acceleration if input_vector.length_squared() > 0.0 else deceleration
 	velocity = velocity.move_toward(target_velocity, change_rate * delta)
 	move_and_slide()
+	# Keep the player inside the farm world (40x23 cells of 16px);
+	# the collision layer has no border tiles, so clamp explicitly.
+	global_position = global_position.clamp(Vector2(8, 8), Vector2(632, 360))
 	_update_animation()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -341,6 +344,20 @@ func get_prop_prompt() -> String:
 
 
 func _try_prop_interact() -> bool:
+	# Characters/benches outrank scenery props: when Oliver can be talked
+	# to or the workbench can be used from here, fall through to the
+	# interaction_requested listeners instead of consuming the press
+	# (sign/well zones overlap theirs on the current layout).
+	var farm := get_parent()
+	if farm != null:
+		var oliver := farm.get_node_or_null("FarmerOliver")
+		if oliver != null and oliver.has_method("can_talk_to_local_player") \
+				and bool(oliver.call("can_talk_to_local_player")):
+			return false
+		var bench := farm.get_node_or_null("Workbench")
+		if bench != null and bench.has_method("can_use_to_local_player") \
+				and bool(bench.call("can_use_to_local_player")):
+			return false
 	var target := find_prop_target()
 	if target == &"":
 		return false

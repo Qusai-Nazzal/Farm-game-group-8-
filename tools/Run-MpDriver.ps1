@@ -6,7 +6,9 @@
 [CmdletBinding()]
 param(
     [int]$TimeoutSeconds = 420,
-    [string]$Scene = 'res://tests/mp_driver.tscn'
+    [string]$Scene = 'res://tests/mp_driver.tscn',
+    [switch]$KeepMarkers,
+    [string]$LoadPath = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -24,15 +26,17 @@ foreach ($c in $candidates) {
     if (Test-Path $codex) { $markerDir = $c; break }
 }
 if (-not $markerDir) { $markerDir = Join-Path $env:APPDATA "Godot\app_userdata\$markerDirName" }
-if (Test-Path $markerDir) { Remove-Item $markerDir -Recurse -Force }
+if (-not $KeepMarkers -and (Test-Path $markerDir)) { Remove-Item $markerDir -Recurse -Force }
 New-Item -ItemType Directory -Path $markerDir -Force | Out-Null
 Write-Host "marker dir: $markerDir"
 
 function Start-Role([string]$Role) {
     $log = Join-Path $root "mp_$Role.log"
     if (Test-Path $log) { Remove-Item $log -Force }
+    $argList = @('--headless', '--path', $root, $Scene, '--', "--role=$Role")
+    if ($LoadPath) { $argList += "--load=$LoadPath" }
     $p = Start-Process -FilePath $godot `
-        -ArgumentList '--headless', '--path', $root, $Scene, '--', "--role=$Role" `
+        -ArgumentList $argList `
         -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru
     Write-Host "started $Role pid=$($p.Id)"
     return $p
