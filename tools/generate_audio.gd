@@ -252,6 +252,15 @@ func _make_sfx() -> void:
 	_add_sweep(egg_pop, 0.0, 0.09, 380.0, 720.0, 0.24, 0.004, 0.06)
 	_add_tone(egg_pop, 0.05, 0.14, _midi(84), 0.08, 0, 0.004, 0.12)
 	_write_wav("assets/audio/sfx/egg_pop.wav", egg_pop)
+	# rain loop: 2.5s of soft filtered noise (looped by WeatherManager)
+	var rain_loop := _sfx_buffer(2.5)
+	_add_noise(rain_loop, 0.0, 2.5, 0.16, 0.22, 31, 0.4, 0.4)
+	_write_wav("assets/audio/sfx/rain_loop.wav", rain_loop)
+	# thunder: long low rumble burst (storm flashes, all peers)
+	var thunder := _sfx_buffer(1.4)
+	_add_noise(thunder, 0.0, 1.3, 0.5, 0.08, 41, 0.01, 1.1)
+	_add_tone(thunder, 0.0, 1.0, 55.0, 0.20, 0, 0.01, 0.9)
+	_write_wav("assets/audio/sfx/thunder.wav", thunder)
 
 func _init() -> void:
 	_write_wav("assets/audio/music/menu.wav", _music(92.0, false))

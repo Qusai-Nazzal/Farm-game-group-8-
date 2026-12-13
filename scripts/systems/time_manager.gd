@@ -3,6 +3,7 @@ extends Node
 
 signal day_advanced(new_day: int)
 signal end_day_requested
+signal weather_changed(new_weather: int)
 
 const STARTING_DAY := 1
 const MORNING_MINUTES := 360
@@ -10,6 +11,16 @@ const MORNING_MINUTES := 360
 ## 720 real seconds = 12 minutes). The host ticks; clients mirror the
 ## broadcast minutes and never advance the clock themselves.
 const SECONDS_PER_GAME_MINUTE := 0.5
+## F6 calendar: 28 days per season, 112-day year. Seasons and weather are
+## derived deterministically from the absolute day (host-authoritative;
+## clients mirror the broadcast day snapshot, never roll locally).
+const DAYS_PER_SEASON := 28
+const SEASON_NAMES: Array[String] = ["Spring", "Summer", "Autumn", "Winter"]
+const WEATHER_NAMES: Array[String] = ["Sunny", "Cloudy", "Rain", "Storm"]
+const WEATHER_SUNNY := 0
+const WEATHER_CLOUDY := 1
+const WEATHER_RAIN := 2
+const WEATHER_STORM := 3
 
 @export var farming_manager_path: NodePath = NodePath("../FarmingManager")
 @export var day_summary_manager_path: NodePath = NodePath("../DaySummaryManager")
@@ -18,6 +29,7 @@ const SECONDS_PER_GAME_MINUTE := 0.5
 @export var starting_day: int = STARTING_DAY
 @export var starting_minutes: int = MORNING_MINUTES
 
+var weather: int = WEATHER_SUNNY
 var _day: int = STARTING_DAY
 var _minutes_since_midnight: int = MORNING_MINUTES
 var _is_advancing: bool = false
@@ -29,6 +41,45 @@ var _day_summary_manager: Node
 func _ready() -> void:
 	_day = maxi(1, starting_day)
 	_minutes_since_midnight = clampi(starting_minutes, 0, 1439)
+	weather = weather_for_day(_day)
+
+func get_weather() -> int:
+	return weather
+
+func get_season() -> int:
+	return season_for_day(_day)
+
+func get_day_in_season() -> int:
+	return day_in_season(_day)
+
+func season_name() -> String:
+	return SEASON_NAMES[get_season()]
+
+func weather_name() -> String:
+	return WEATHER_NAMES[clampi(weather, 0, 3)]
+
+func get_current_tint() -> Color:
+	return tint_for_minutes(_minutes_since_midnight)
+
+static func season_for_day(day: int) -> int:
+	return int(floori(float(maxi(1, day) - 1) / float(DAYS_PER_SEASON))) % 4
+
+static func day_in_season(day: int) -> int:
+	return (maxi(1, day) - 1) % DAYS_PER_SEASON + 1
+
+## Deterministic daily weather: seeded by absolute day + season, weighted
+## Sunny 45 / Cloudy 27 / Rain 20 / Storm 8 (storms only Spring/Summer).
+static func weather_for_day(day: int) -> int:
+	var d := maxi(1, day)
+	var season := season_for_day(d)
+	var h := int((d * 2654435761) ^ (season * 974711 + 12345)) % 100
+	if h < 45:
+		return WEATHER_SUNNY
+	if h < 72:
+		return WEATHER_CLOUDY
+	if h < 92:
+		return WEATHER_RAIN
+	return WEATHER_STORM if season <= 1 else WEATHER_RAIN
 
 func get_day() -> int:
 	return _day
@@ -46,6 +97,7 @@ func get_snapshot() -> Dictionary:
 	return {
 		"day": _day,
 		"minutes": _minutes_since_midnight,
+		"weather": weather,
 	}
 
 func validate_snapshot(snapshot) -> bool:
@@ -55,13 +107,23 @@ func validate_snapshot(snapshot) -> bool:
 		return false
 	var day := _integral_value(snapshot.get("day"))
 	var minutes := _integral_value(snapshot.get("minutes"))
-	return day >= 1 and minutes >= 0 and minutes <= 1439
+	if not (day >= 1 and minutes >= 0 and minutes <= 1439):
+		return false
+	if snapshot.has("weather"):
+		var w := _integral_value(snapshot.get("weather"))
+		if w < 0 or w > 3:
+			return false
+	return true
 
 func load_snapshot(snapshot) -> bool:
 	if not validate_snapshot(snapshot):
 		return false
 	_day = _integral_value(snapshot.get("day"))
 	_minutes_since_midnight = _integral_value(snapshot.get("minutes"))
+	var loaded_weather := _integral_value(snapshot.get("weather", weather_for_day(_day)))
+	if loaded_weather >= 0 and loaded_weather <= 3:
+		weather = loaded_weather
+	weather_changed.emit(weather)
 	_minute_accum = 0.0
 	day_advanced.emit(_day)
 	_emit_signalbus_day_time()
@@ -91,8 +153,18 @@ func _do_day_advance(new_minutes: int) -> void:
 	_is_advancing = true
 	_minute_accum = 0.0
 	if manager != null:
-		manager.advance_growth_one_day(_day + 1)
+		# Rain/storm on the ending day waters every planted tilled plot
+		# before growth (manual watering still works any time).
+		if weather >= WEATHER_RAIN:
+			manager.water_crops_for_rain()
+		manager.advance_growth_one_day(_day + 1, season_for_day(_day + 1))
+	var old_season := season_for_day(_day)
 	_day += 1
+	var new_season := season_for_day(_day)
+	weather = weather_for_day(_day)
+	if new_season != old_season and manager != null:
+		manager.apply_season_transition(new_season)
+	weather_changed.emit(weather)
 	_minutes_since_midnight = new_minutes
 	# Sleep restores every player's energy (host copies; replicated).
 	var farm := get_parent()

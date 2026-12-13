@@ -1791,6 +1791,16 @@ func _make_farming_icons() -> void:
 		_px(heart, hp.x, hp.y, C("#E8556B"))
 	_px(heart, 5, 4, C("#FFB3C0"))
 	_save(heart, "assets/ui/icons/heart.png")
+	# F6 weather particles: rain streak + soft snowflake (transparent).
+	var rain := _img(4, 12)
+	rain.fill(Color(0, 0, 0, 0))
+	for ry in range(1, 11):
+		_px(rain, 1, ry, Color(0.75, 0.85, 1.0, 0.85))
+	_save(rain, "assets/ui/rain_drop.png")
+	var snow := _img(8, 8)
+	snow.fill(Color(0, 0, 0, 0))
+	_blob(snow, 4, 4, 2, Color(1, 1, 1, 0.9))
+	_save(snow, "assets/ui/snow_flake.png")
 
 func _init() -> void:
 	_save(_panel_texture(false), "assets/ui/panels/panel.png")

@@ -49,10 +49,12 @@ var _prompt_text: String = ""
 var _prompt_tween: Tween
 var _oliver: Node
 var _workbench: Node
+var _weather_warning: Label
 
 func _ready() -> void:
 	_setup_toast_stack()
 	_setup_money_delta()
+	_setup_weather_warning()
 	_daypart_textures = {
 		0: load("res://assets/ui/icons/daypart_morning.png") as Texture2D,
 		1: load("res://assets/ui/icons/daypart_day.png") as Texture2D,
@@ -75,7 +77,44 @@ func _ready() -> void:
 	_sync_objective_from_manager()
 
 func set_day(value: int) -> void:
-	_day_value.text = "Day %d" % value
+	var suffix := ""
+	var dc := _resolve_day_cycle()
+	if dc != null and dc.has_method("weather_name") and dc.has_method("season_name"):
+		suffix = "  ·  %s · %s" % [str(dc.call("weather_name")), str(dc.call("season_name"))]
+	_day_value.text = "Day %d%s" % [value, suffix]
+	_update_season_warning(dc)
+
+func _setup_weather_warning() -> void:
+	_weather_warning = Label.new()
+	_weather_warning.offset_left = 8.0
+	_weather_warning.offset_top = 92.0
+	_weather_warning.offset_right = 420.0
+	_weather_warning.offset_bottom = 108.0
+	_weather_warning.add_theme_font_size_override("font_size", 11)
+	_weather_warning.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55))
+	_weather_warning.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_weather_warning.add_theme_constant_override("shadow_offset_x", 1)
+	_weather_warning.add_theme_constant_override("shadow_offset_y", 1)
+	_weather_warning.visible = false
+	add_child(_weather_warning)
+
+func _update_season_warning(dc: Node) -> void:
+	if _weather_warning == null:
+		return
+	_weather_warning.visible = false
+	if dc == null or not dc.has_method("get_season") or not dc.has_method("get_day_in_season"):
+		return
+	var remaining: int = DayCycleManager.DAYS_PER_SEASON - int(dc.call("get_day_in_season"))
+	if remaining < 0 or remaining > 3:
+		return
+	var season_label := str(dc.call("season_name")) if dc.has_method("season_name") else "Season"
+	if remaining == 0:
+		_weather_warning.text = "%s ends tonight! Fruit trees go dormant." % season_label
+	elif remaining == 1:
+		_weather_warning.text = "%s ends tomorrow!" % season_label
+	else:
+		_weather_warning.text = "%s ends in %d days!" % [season_label, remaining]
+	_weather_warning.visible = true
 
 func set_time(value: String) -> void:
 	_time_value.text = value

@@ -195,5 +195,38 @@ func _init() -> void:
 	_check(collect_def.is_valid(), "collect objective definition valid")
 	animals.free()
 
+	# --- Phase F6 calendar, weather, seasons ---
+	_check(DayCycleManager.season_for_day(1) == 0 and DayCycleManager.season_for_day(28) == 0 and DayCycleManager.season_for_day(29) == 1 and DayCycleManager.season_for_day(113) == 0, "season boundaries (28-day seasons)")
+	_check(DayCycleManager.day_in_season(29) == 1 and DayCycleManager.day_in_season(56) == 28, "day-in-season derivation")
+	_check(DayCycleManager.weather_for_day(37) == DayCycleManager.weather_for_day(37), "weather deterministic per day")
+	var storm_ok := true
+	for d in range(1, 200):
+		if DayCycleManager.weather_for_day(d) == 3 and DayCycleManager.season_for_day(d) > 1:
+			storm_ok = false
+	_check(storm_ok, "storms only in Spring/Summer over 200 days")
+	var dc2 := DayCycleManager.new()
+	_check(dc2.load_snapshot({"day": 5, "minutes": 360, "weather": 2}), "weather snapshot loads")
+	_check(int(dc2.call("get_weather")) == 2, "weather restored from snapshot")
+	_check(dc2.load_snapshot({"day": 5, "minutes": 360}), "legacy snapshot without weather loads")
+	_check(not dc2.validate_snapshot({"day": 5, "minutes": 360, "weather": 9}), "invalid weather rejected")
+	dc2.free()
+	var turnip_def := load("res://resources/crops/turnip.tres") as CropDefinition
+	_check(turnip_def != null and turnip_def.is_in_season(0) and turnip_def.is_in_season(3) and not turnip_def.is_in_season(1), "turnip season eligibility Spring/Winter")
+	var carrot_def := load("res://resources/crops/carrot.tres") as CropDefinition
+	_check(carrot_def != null and carrot_def.is_in_season(2), "carrot grows year-round (legacy default)")
+	var grid2 := FarmGrid.new()
+	grid2.database = database
+	grid2.initialize(Vector2i(40, 23), {Vector2i(0, 0): FarmGrid.Terrain.SOIL_BED})
+	grid2.till_cell(Vector2i(0, 0))
+	grid2.apply_fertilizer(Vector2i(0, 0))
+	_check(grid2.plant_crop(Vector2i(0, 0), &"turnip") == FarmGrid.Result.OK, "grid2 fertilized turnip planted")
+	grid2.water_cell(Vector2i(0, 0))
+	grid2.advance_growth_one_day(40, 1)
+	_check(int((grid2.get_cell(Vector2i(0, 0)) as Dictionary)["quality"]) == 1, "out-of-season quality capped below Gold")
+	grid2.water_all_crops()
+	_check(bool((grid2.get_cell(Vector2i(0, 0)) as Dictionary)["watered_today"]), "rain watering marks planted tilled cell")
+	grid2.clear_fruit_readiness()
+	grid2.free()
+
 	print("TEST-FARMING %s (%d/%d checks)" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(0 if _failures == 0 else 1)

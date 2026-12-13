@@ -316,7 +316,7 @@ func harvest_fruit(cell: Vector2i, day: int) -> StringName:
 	cell_changed.emit(cell)
 	return FRUIT_FOR_TREE[tree_id]
 
-func advance_growth_one_day(new_day: int = -1) -> void:
+func advance_growth_one_day(new_day: int = -1, season: int = -1) -> void:
 	_ensure_initialized()
 	var changed_cells: Array[Vector2i] = []
 	for cell_value in _cells.keys():
@@ -330,6 +330,9 @@ func advance_growth_one_day(new_day: int = -1) -> void:
 			var definition := _get_crop_definition(crop_id)
 			if definition != null:
 				var old_stage := int(data.get(KEY_GROWTH_STAGE, -1))
+				# Out-of-season crops keep growing (never destroyed) but
+				# cannot gain Gold quality; fertilizer floor holds at Silver.
+				var effective_fertilized := fertilized and (season < 0 or definition.is_in_season(season))
 				if was_watered:
 					var new_stage := mini(old_stage + 1, definition.get_mature_stage())
 					if new_stage != old_stage:
@@ -339,7 +342,7 @@ func advance_growth_one_day(new_day: int = -1) -> void:
 					# step (stage 0 -> 1): fertilize-before-planting plus
 					# first watering earns Gold; later fertilizer or a
 					# missed day caps the crop at Silver.
-					if fertilized and old_stage == 0:
+					if effective_fertilized and old_stage == 0:
 						var q := mini(2, int(data.get(KEY_QUALITY, 0)) + 1)
 						if q != int(data.get(KEY_QUALITY, 0)):
 							data[KEY_QUALITY] = q
@@ -347,7 +350,7 @@ func advance_growth_one_day(new_day: int = -1) -> void:
 				elif old_stage < definition.get_mature_stage():
 					# Missed watering while growing: quality decays to the
 					# fertilized floor (Silver) or Normal.
-					var floor_q := 1 if fertilized else 0
+					var floor_q := 1 if effective_fertilized else 0
 					var q2 := maxi(floor_q, int(data.get(KEY_QUALITY, 0)) - 1)
 					if q2 != int(data.get(KEY_QUALITY, 0)):
 						data[KEY_QUALITY] = q2
@@ -358,7 +361,7 @@ func advance_growth_one_day(new_day: int = -1) -> void:
 			if tstage >= 0 and tstage < 2:
 				data[KEY_TREE_STAGE] = tstage + 1
 				changed = true
-			elif tstage == 2 and not bool(data.get(KEY_FRUIT_READY, false)):
+			elif tstage == 2 and not bool(data.get(KEY_FRUIT_READY, false)) and (season < 0 or season <= 1):
 				var last_fruit := int(data.get(KEY_LAST_FRUIT_DAY, -3))
 				if new_day >= 0 and new_day - last_fruit >= 3:
 					data[KEY_FRUIT_READY] = true
@@ -368,6 +371,35 @@ func advance_growth_one_day(new_day: int = -1) -> void:
 			changed = true
 		_cells[cell] = data
 		if changed:
+			changed_cells.append(cell)
+	for cell in changed_cells:
+		cell_changed.emit(cell)
+
+## F6 rain watering: marks every planted, tilled cell watered for the
+## coming growth tick. Untiled/empty cells are never affected.
+func water_all_crops() -> void:
+	_ensure_initialized()
+	var changed_cells: Array[Vector2i] = []
+	for cell_value in _cells.keys():
+		var cell := cell_value as Vector2i
+		var data := _cells[cell] as Dictionary
+		if StringName(data.get(KEY_CROP_ID, &"")) != &"" and bool(data.get(KEY_TILLED, false)) and not bool(data.get(KEY_WATERED_TODAY, false)):
+			data[KEY_WATERED_TODAY] = true
+			_cells[cell] = data
+			changed_cells.append(cell)
+	for cell in changed_cells:
+		cell_changed.emit(cell)
+
+## F6 seasonal dormancy: fruit readiness clears when Autumn/Winter begins.
+func clear_fruit_readiness() -> void:
+	_ensure_initialized()
+	var changed_cells: Array[Vector2i] = []
+	for cell_value in _cells.keys():
+		var cell := cell_value as Vector2i
+		var data := _cells[cell] as Dictionary
+		if bool(data.get(KEY_FRUIT_READY, false)):
+			data[KEY_FRUIT_READY] = false
+			_cells[cell] = data
 			changed_cells.append(cell)
 	for cell in changed_cells:
 		cell_changed.emit(cell)

@@ -10,6 +10,12 @@ extends Resource
 @export var regrows: bool = false
 @export var regrow_days: int = 0
 @export var stage_atlas_coords: Array[Vector2i] = []
+## F6 growing seasons (0=Spring, 1=Summer, 2=Autumn, 3=Winter).
+## Empty means every season (legacy definitions).
+@export var seasons: Array[int] = []
+
+func is_in_season(season: int) -> bool:
+	return seasons.is_empty() or seasons.has(season)
 
 func is_valid() -> bool:
 	return crop_id != &"" and seed_item_id != &"" and yield_item_id != &"" and growth_days >= 0 and yield_count > 0

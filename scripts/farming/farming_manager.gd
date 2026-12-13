@@ -189,6 +189,11 @@ func plant_seed(actor: Node, cell: Vector2i, seed_item_id: StringName, inventory
 	var crop := _get_crop_for_seed(seed_item_id, resolved_inventory)
 	if crop == null:
 		return _fail(ACTION_PLANT, cell, Result.INVALID_CROP)
+	# F6 seasonal eligibility: out-of-season planting is refused (existing
+	# growing crops are never destroyed; they merely cap at Silver).
+	var plant_season := _current_season()
+	if plant_season >= 0 and not crop.is_in_season(plant_season):
+		return _fail(ACTION_PLANT, cell, Result.INVALID_CROP)
 	var grid_result := _grid.can_plant(cell, crop.crop_id)
 	if grid_result != FarmGrid.Result.OK:
 		return _fail(ACTION_PLANT, cell, int(grid_result))
@@ -509,12 +514,32 @@ func sell_item(inventory: PlayerInventory, item_id: StringName, quantity: int = 
 	item_sold.emit(item_id, quantity, total_price)
 	return _complete(ACTION_SELL, INVALID_CELL)
 
-func advance_growth_one_day(new_day: int = -1) -> void:
+func advance_growth_one_day(new_day: int = -1, season: int = -1) -> void:
 	if _is_client_replica():
 		return
 	var grid := _resolve_grid()
 	if grid != null:
-		grid.advance_growth_one_day(new_day)
+		grid.advance_growth_one_day(new_day, season)
+
+## F6: rain/storm waters all planted tilled plots (host/SP authority).
+func water_crops_for_rain() -> void:
+	if _is_client_replica() or _grid == null:
+		return
+	_grid.water_all_crops()
+
+## F6: season transitions never destroy crops; fruit trees go dormant
+## from Autumn onward (readiness cleared, trees themselves persist).
+func apply_season_transition(new_season: int) -> void:
+	if _is_client_replica() or _grid == null:
+		return
+	if new_season >= 2:
+		_grid.clear_fruit_readiness()
+
+func _current_season() -> int:
+	var dc := _find_sibling("DayCycleManager")
+	if dc != null and dc.has_method("get_season"):
+		return int(dc.call("get_season"))
+	return -1
 
 # --- Multiplayer requests (host-authoritative) ---
 

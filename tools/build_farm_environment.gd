@@ -267,10 +267,19 @@ func _ready() -> void:
 	if animal_mgr == null:
 		animal_mgr = Node.new()
 		animal_mgr.name = "AnimalManager"
-		animal_mgr.set_script(load("res://scripts/animals/animal_manager.gd"))
 		farm.add_child(animal_mgr)
 		animal_mgr.owner = farm
+	animal_mgr.set_script(load("res://scripts/animals/animal_manager.gd"))
 	animal_mgr.set("coop_rect", Rect2(10, 282, 76, 74))
+	# Weather/season presentation (F6): visuals only; authoritative state
+	# lives in DayCycleManager.
+	var weather_mgr := farm.get_node_or_null("WeatherManager")
+	if weather_mgr == null:
+		weather_mgr = Node.new()
+		weather_mgr.name = "WeatherManager"
+		farm.add_child(weather_mgr)
+		weather_mgr.owner = farm
+	weather_mgr.set_script(load("res://scripts/systems/weather_manager.gd"))
 
 	# Objectives (F3): wire the definition list (harvest legacy first).
 	var objective_mgr := farm.get_node_or_null("ObjectiveManager")

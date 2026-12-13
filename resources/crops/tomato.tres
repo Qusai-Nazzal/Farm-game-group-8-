@@ -8,6 +8,7 @@ crop_id = &"tomato"
 display_name = "Tomato"
 seed_item_id = &"tomato_seed"
 yield_item_id = &"tomato"
+seasons = Array[int]([0, 1])
 growth_days = 3
 regrows = true
 regrow_days = 2
