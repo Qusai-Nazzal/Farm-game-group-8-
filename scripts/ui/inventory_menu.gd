@@ -26,6 +26,9 @@ var _focus_index := 0
 
 @onready var _slot_grid: GridContainer = %SlotGrid
 @onready var _selected_item_label: Label = %SelectedItemLabel
+const FILTER_NAMES: Array[String] = ["All", "Tools", "Seeds", "Crops", "Food", "Materials"]
+var _filter_index: int = 0
+
 @onready var _detail_panel: VBoxContainer = %DetailPanel
 @onready var _detail_meta_label: Label = %DetailMetaLabel
 @onready var _detail_desc_label: Label = %DetailDescLabel
@@ -99,6 +102,7 @@ func refresh_inventory() -> void:
 		database = inventory.get("database")
 
 	var inventory_is_empty := true
+	var defs: Array = []
 	for index in _slots.size():
 		var slot_snapshot: Dictionary = {"item_id": &"", "quantity": 0}
 		if index < snapshot.size() and snapshot[index] is Dictionary:
@@ -110,6 +114,7 @@ func refresh_inventory() -> void:
 		var definition = null
 		if database != null and database.has_method("get_item"):
 			definition = database.call("get_item", item_id)
+		defs.append(definition)
 		var key_text := str(index + 1) if index < 4 else ""
 		_slots[index].call("set_slot", slot_snapshot, definition, index == selected_index, key_text)
 
@@ -122,6 +127,8 @@ func refresh_inventory() -> void:
 			slot_control.modulate = PENDING_MODULATE
 		elif visible and index == _focus_index:
 			slot_control.modulate = FOCUS_MODULATE
+		elif _filter_mismatch(defs[index] if index < defs.size() else null):
+			slot_control.modulate = Color(0.35, 0.35, 0.35, 0.6)
 		else:
 			slot_control.modulate = Color.WHITE
 
@@ -152,6 +159,8 @@ func _update_footer(inventory: Node, snapshot: Array, selected_index: int, inven
 		_selected_item_label.text = "None" if inventory != null else "No inventory"
 		if inventory_is_empty and inventory != null:
 			_selected_item_label.text = "No items"
+		if _filter_index > 0:
+			_selected_item_label.text += " · Filter: " + FILTER_NAMES[_filter_index]
 		if _detail_meta_label != null:
 			_detail_meta_label.text = ""
 		if _detail_desc_label != null:
@@ -162,12 +171,18 @@ func _update_footer(inventory: Node, snapshot: Array, selected_index: int, inven
 		display_text = str(definition.display_name)
 	_selected_item_label.text = display_text
 	if _detail_meta_label != null:
+		var meta := _category_text(definition) if definition != null else "Item"
 		if definition != null and definition.tier > 0:
-			_detail_meta_label.text = "%s · Tier %d · ×%d" % [_category_text(definition), definition.tier, quantity]
-		else:
-			_detail_meta_label.text = "%s · ×%d" % [_category_text(definition), quantity]
+			meta += " · Tier %d" % definition.tier
+		meta += " · ×%d" % quantity
+		if definition != null and definition.energy_restore > 0:
+			meta += " · +%d Energy" % definition.energy_restore
+		_detail_meta_label.text = meta
 	if _detail_desc_label != null:
-		_detail_desc_label.text = str(definition.description) if definition != null else ""
+		var desc := str(definition.description) if definition != null else ""
+		if definition != null and definition.energy_restore > 0:
+			desc += "\nClick to eat (+%d energy)" % definition.energy_restore
+		_detail_desc_label.text = desc
 
 func _category_text(definition) -> String:
 	if definition == null:
@@ -195,6 +210,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.is_action_pressed(action):
 				_request_selection(hotbar_index)
 				_focus_index = hotbar_index
+				refresh_inventory()
+				get_viewport().set_input_as_handled()
+				return
+		if event.is_action_pressed(&"sort_inventory"):
+			_request_sort()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"split_stack"):
+			_request_split_half(_focus_index)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed(&"cycle_inventory_filter"):
+			_filter_index = (_filter_index + 1) % FILTER_NAMES.size()
+			refresh_inventory()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			var right_index := _slot_index_at_mouse((event as InputEventMouseButton).position)
+			if right_index >= 0:
+				_focus_index = right_index
+				_request_split_half(right_index)
 				refresh_inventory()
 				get_viewport().set_input_as_handled()
 				return
@@ -279,6 +315,62 @@ func _slot_is_populated(inventory: Node, slot_index: int) -> bool:
 		return false
 	var slot: Dictionary = inventory.call("get_slot", slot_index)
 	return int(slot.get("quantity", 0)) > 0 and StringName(slot.get("item_id", &"")) != &""
+
+func _filter_mismatch(definition) -> bool:
+	if _filter_index == 0 or definition == null:
+		return false
+	match _filter_index:
+		1:
+			return int(definition.category) != ItemDefinition.Category.TOOL
+		2:
+			return int(definition.category) != ItemDefinition.Category.SEED
+		3:
+			return int(definition.category) != ItemDefinition.Category.CROP
+		4:
+			return int(definition.category) != ItemDefinition.Category.CROP or int(definition.energy_restore) <= 0
+		5:
+			var c := int(definition.category)
+			return c != ItemDefinition.Category.MATERIAL and c != ItemDefinition.Category.OTHER
+	return false
+
+func _request_sort() -> void:
+	var player := GameManager.get_local_player()
+	if player != null and player.has_method("request_sort_inventory"):
+		player.call("request_sort_inventory")
+	refresh_inventory()
+
+func _slot_index_at_mouse(pos: Vector2) -> int:
+	for i in _slots.size():
+		var c := _slots[i] as Control
+		if c != null and c.get_global_rect().has_point(pos):
+			return i
+	return -1
+
+func _request_split_half(slot_index: int) -> void:
+	var inventory := _get_inventory()
+	if inventory == null or slot_index < 0 or slot_index >= _slots.size():
+		return
+	if not inventory.has_method("get_slots_snapshot"):
+		return
+	var snapshot: Array = inventory.call("get_slots_snapshot")
+	if slot_index >= snapshot.size():
+		return
+	var slot: Dictionary = snapshot[slot_index]
+	var quantity := int(slot.get("quantity", 0))
+	if StringName(slot.get("item_id", &"")) == &"" or quantity < 2:
+		return
+	var target := -1
+	for i in snapshot.size():
+		var s: Dictionary = snapshot[i]
+		if StringName(s.get("item_id", &"")) == &"" or int(s.get("quantity", 0)) <= 0:
+			target = i
+			break
+	if target < 0:
+		return
+	var player := GameManager.get_local_player()
+	if player != null and player.has_method("request_split_slot"):
+		player.call("request_split_slot", slot_index, target, quantity / 2)
+	refresh_inventory()
 
 ## Route moves through the local player's single entry point so a
 ## multiplayer client never mutates its replica locally: the host applies

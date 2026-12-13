@@ -6,6 +6,9 @@ const SAVE_VERSION_MP := 2
 const MODE_SINGLE := "single"
 const MODE_MULTIPLAYER := "multiplayer"
 const DEFAULT_SAVE_PATH := "user://save.json"
+## F7 named slots (index 0 = legacy default path, migrated by presence).
+const SLOT_PATHS: Array[String] = ["user://save.json", "user://slot_1.json", "user://slot_2.json", "user://slot_3.json"]
+const SLOT_LABELS: Array[String] = ["Legacy save", "Slot 1", "Slot 2", "Slot 3"]
 const REQUIRED_SECTIONS := [
 	"farm_grid",
 	"player_inventory",
@@ -35,6 +38,8 @@ var _objective_manager: ObjectiveManager
 var _day_summary_manager: DaySummaryManager
 var _player: Player
 var _pending_client_restore: Dictionary = {}
+## F7: slot this session loaded/created ("" = fall back to save_path).
+var current_slot_path: String = ""
 
 func _ready() -> void:
 	var game_manager := get_node_or_null("/root/GameManager")
@@ -46,7 +51,12 @@ func _ready() -> void:
 		spawner.spawned.connect(_on_player_spawned)
 
 func _load_pending_save() -> void:
-	if not load_game():
+	var gm := get_tree().root.get_node_or_null("GameManager") if is_inside_tree() else null
+	var path := ""
+	if gm != null:
+		path = str(gm.get("pending_save_path"))
+		gm.set("pending_save_path", "")
+	if not load_game(path):
 		save_load_failed.emit()
 
 func capture_snapshot() -> Dictionary:
@@ -385,7 +395,62 @@ func save_game(path_override: String = "") -> bool:
 	if DirAccess.rename_absolute(temp_path, path) != OK:
 		DirAccess.remove_absolute(temp_path)
 		return false
+	_write_slot_meta(path, envelope)
 	return true
+
+## F7 slot-preview sidecar (does not alter the versioned envelope).
+func _write_slot_meta(path: String, envelope: Dictionary) -> void:
+	var day_cycle: Dictionary = envelope.get("day_cycle", {})
+	var economy: Dictionary = envelope.get("economy", {})
+	var meta := {
+		"saved_at": int(Time.get_unix_time_from_system()),
+		"day": int(day_cycle.get("day", 1)) if day_cycle is Dictionary else 1,
+		"money": int(economy.get("money", 0)) if economy is Dictionary else 0,
+		"mode": str(envelope.get("mode", MODE_SINGLE)),
+	}
+	var f := FileAccess.open(path + ".meta.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(meta))
+		f.close()
+
+static func read_slot_meta(path: String) -> Dictionary:
+	var meta_path := path + ".meta.json"
+	if not FileAccess.file_exists(meta_path):
+		return {}
+	var f := FileAccess.open(meta_path, FileAccess.READ)
+	if f == null:
+		return {}
+	var text := f.get_as_text()
+	f.close()
+	var json := JSON.new()
+	if json.parse(text) != OK or not (json.data is Dictionary):
+		return {}
+	return json.data
+
+## F7 preview for slots without a meta sidecar (legacy saves): reads the
+## day/money straight from the envelope without restoring any state.
+static func peek_slot_preview(path: String) -> Dictionary:
+	var meta := read_slot_meta(path)
+	if meta.has("day"):
+		return meta
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var text := f.get_as_text()
+	f.close()
+	var json := JSON.new()
+	if json.parse(text) != OK or not (json.data is Dictionary):
+		return {}
+	var env: Dictionary = json.data
+	var day_cycle: Dictionary = env.get("day_cycle", {})
+	var economy: Dictionary = env.get("economy", {})
+	return {
+		"saved_at": 0,
+		"day": int(day_cycle.get("day", 1)) if day_cycle is Dictionary else 1,
+		"money": int(economy.get("money", 0)) if economy is Dictionary else 0,
+	}
 
 func load_game(path_override: String = "") -> bool:
 	var path := _resolve_path(path_override)
@@ -410,7 +475,10 @@ func load_game(path_override: String = "") -> bool:
 		return false
 	if kind == MODE_SINGLE and mode != 0:
 		return false
-	return restore_snapshot(parsed)
+	var ok := restore_snapshot(parsed)
+	if ok:
+		current_slot_path = _resolve_path(path_override)
+	return ok
 
 func has_save(path_override: String = "") -> bool:
 	return has_save_file(_resolve_path(path_override))
@@ -507,7 +575,9 @@ func _resolve_node(path: NodePath) -> Node:
 	return get_node_or_null(path)
 
 func _resolve_path(path_override: String) -> String:
-	return path_override if path_override != "" else save_path
+	if path_override != "":
+		return path_override
+	return current_slot_path if current_slot_path != "" else save_path
 
 static func _integral_value(value) -> int:
 	if value is int:

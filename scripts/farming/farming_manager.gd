@@ -586,6 +586,34 @@ func request_move_slot(from_index: int, to_index: int) -> void:
 		rpc_id(sender, "_receive_inventory_snapshot", _snapshot_with_energy(actor, inventory))
 
 @rpc("any_peer", "call_remote")
+func request_split_slot(from_index: int, to_index: int, count: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not _ready_peers.has(sender):
+		return
+	var actor := _resolve_sender_player(sender)
+	if actor == null:
+		return
+	var inventory := _resolve_inventory(actor, null)
+	if inventory != null and inventory.split_slot(from_index, to_index, count):
+		rpc_id(sender, "_receive_inventory_snapshot", _snapshot_with_energy(actor, inventory))
+
+@rpc("any_peer", "call_remote")
+func request_sort_inventory() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not _ready_peers.has(sender):
+		return
+	var actor := _resolve_sender_player(sender)
+	if actor == null:
+		return
+	var inventory := _resolve_inventory(actor, null)
+	if inventory != null and inventory.sort_inventory():
+		rpc_id(sender, "_receive_inventory_snapshot", _snapshot_with_energy(actor, inventory))
+
+@rpc("any_peer", "call_remote")
 func request_buy(item_id: StringName, quantity: int) -> void:
 	if not multiplayer.is_server():
 		return

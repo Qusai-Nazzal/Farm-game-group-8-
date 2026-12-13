@@ -28,6 +28,9 @@ var _join_in_progress: bool = false
 
 var _clouds: Array = []
 var _cloud_speeds: Array[float] = [7.0, 5.0, 9.0]
+var _slot_box: VBoxContainer = null
+var _confirm_delete_path: String = ""
+
 var _view_tween: Tween
 
 func _ready() -> void:
@@ -39,6 +42,7 @@ func _ready() -> void:
 			_clouds.append(cloud)
 	_show_root_view()
 	_refresh_continue_button()
+	_build_slots_ui()
 	_grab_root_focus()
 	_animate_appearance()
 	if not GameManager.menu_feedback_message.is_empty():
@@ -77,29 +81,44 @@ func _on_new_game_pressed() -> void:
 	if _transitioning or _confirming_new_game:
 		return
 	_set_feedback("")
-	if SaveService.has_save_file():
+	if _any_slot_exists():
 		_confirming_new_game = true
 		_show_confirm_view()
 		return
-	_start_game(false)
+	_start_game(false, _first_empty_slot_path())
 
 func _on_continue_pressed() -> void:
 	if _transitioning or _confirming_new_game:
 		return
-	var kind := SaveService.peek_save_kind()
+	var best_path := ""
+	var best_time := -1
+	for path_v in SaveService.SLOT_PATHS:
+		var p := String(path_v)
+		if not FileAccess.file_exists(p):
+			continue
+		var t := int(SaveService.read_slot_meta(p).get("saved_at", 0))
+		if t >= best_time:
+			best_time = t
+			best_path = p
+	if best_path == "":
+		_set_feedback("No save found")
+		_refresh_continue_button()
+		return
+	var kind := SaveService.peek_save_kind(best_path)
 	if kind == SaveService.MODE_MULTIPLAYER:
 		if GameManager.start_host() != OK:
 			_set_feedback("Could not start host (port %d may be in use)" % GameManager.MULTIPLAYER_PORT)
 			return
 		_set_feedback("")
-		_start_game(true)
+		_start_game(true, best_path)
 		return
-	if kind != SaveService.MODE_SINGLE or not SaveService.validate_save_file():
-		_set_feedback("Save file is invalid" if SaveService.has_save_file() else "No save found")
+	if kind != SaveService.MODE_SINGLE or not SaveService.validate_save_file(best_path):
+		_set_feedback("Save file is invalid")
 		_refresh_continue_button()
+		_refresh_slots()
 		return
 	_set_feedback("")
-	_start_game(true)
+	_start_game(true, best_path)
 
 func _on_settings_pressed() -> void:
 	if _transitioning or _confirming_new_game:
@@ -201,17 +220,18 @@ func _on_confirm_new_game_pressed() -> void:
 		return
 	_confirming_new_game = false
 	_show_root_view()
-	_start_game(false)
+	_start_game(false, _first_empty_slot_path())
 
 func _on_cancel_new_game_pressed() -> void:
 	if _transitioning:
 		return
 	_cancel_confirmation()
 
-func _start_game(load_save: bool) -> void:
+func _start_game(load_save: bool, path: String = "") -> void:
 	_transitioning = true
 	_set_all_buttons_enabled(false)
 	GameManager.pending_load = load_save
+	GameManager.pending_save_path = path if load_save else ""
 	var tw := create_tween()
 	tw.tween_property(_panel, "modulate:a", 0.0, 0.2)
 	tw.tween_callback(_change_to_game_scene)
@@ -221,6 +241,7 @@ func _change_to_game_scene() -> void:
 	if result != OK:
 		_transitioning = false
 		GameManager.pending_load = false
+		GameManager.pending_save_path = ""
 		_set_all_buttons_enabled(true)
 		if _panel != null:
 			_panel.modulate.a = 1.0
@@ -234,6 +255,7 @@ func _cancel_confirmation() -> void:
 
 func _show_root_view() -> void:
 	_confirming_new_game = false
+	_refresh_slots()
 	if _root_view != null:
 		_root_view.visible = true
 	if _confirm_view != null:
@@ -242,7 +264,7 @@ func _show_root_view() -> void:
 		_settings_panel.visible = false
 	if _multiplayer_view != null:
 		_multiplayer_view.visible = false
-	_set_panel_top(-96.0)
+	_set_panel_top(-108.0)
 	_animate_view_in(_root_view, null)
 	call_deferred("_grab_root_focus")
 
@@ -337,12 +359,127 @@ func _set_panel_top(top: float) -> void:
 
 func _refresh_continue_button() -> void:
 	if _continue_button != null:
-		_continue_button.disabled = not SaveService.has_save_file()
+		_continue_button.disabled = not _any_slot_exists()
+
+func _any_slot_exists() -> bool:
+	for path_v in SaveService.SLOT_PATHS:
+		if FileAccess.file_exists(path_v):
+			return true
+	return false
+
+func _first_empty_slot_path() -> String:
+	for i in range(1, SaveService.SLOT_PATHS.size()):
+		if not FileAccess.file_exists(SaveService.SLOT_PATHS[i]):
+			return SaveService.SLOT_PATHS[i]
+	return SaveService.SLOT_PATHS[1]
+
+func _build_slots_ui() -> void:
+	_root_view.add_theme_constant_override("separation", 4)
+	_slot_box = VBoxContainer.new()
+	_slot_box.add_theme_constant_override("separation", 4)
+	_slot_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 30)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(_slot_box)
+	_root_view.add_child(scroll)
+	_refresh_slots()
+
+func _refresh_slots() -> void:
+	if _slot_box == null:
+		return
+	for child in _slot_box.get_children():
+		child.queue_free()
+	_confirm_delete_path = ""
+	for i in SaveService.SLOT_PATHS.size():
+		var path: String = SaveService.SLOT_PATHS[i]
+		var exists := FileAccess.file_exists(path)
+		if i == 0 and not exists:
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var lab := Label.new()
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var peek_kind := SaveService.peek_save_kind(path)
+		var valid := exists and (SaveService.validate_save_file(path) or peek_kind == SaveService.MODE_MULTIPLAYER)
+		if not exists:
+			lab.text = "%s — Empty" % SaveService.SLOT_LABELS[i]
+		elif not valid:
+			lab.text = "%s — Corrupt save" % SaveService.SLOT_LABELS[i]
+		elif peek_kind == SaveService.MODE_MULTIPLAYER and not SaveService.validate_save_file(path):
+			lab.text = "%s — Multiplayer save" % SaveService.SLOT_LABELS[i]
+		else:
+			var meta := SaveService.peek_slot_preview(path)
+			var stamp := ""
+			if meta.has("saved_at"):
+				stamp = " · " + Time.get_datetime_string_from_unix_time(int(meta["saved_at"]), true)
+			lab.text = "%s — Day %d · %dg%s" % [SaveService.SLOT_LABELS[i], int(meta.get("day", 1)), int(meta.get("money", 0)), stamp]
+		row.add_child(lab)
+		var load_btn := Button.new()
+		load_btn.text = "Load"
+		load_btn.disabled = not valid
+		load_btn.pressed.connect(_on_slot_load_pressed.bind(path))
+		row.add_child(load_btn)
+		var del_btn := Button.new()
+		del_btn.text = "Delete"
+		del_btn.disabled = not exists
+		del_btn.pressed.connect(_on_slot_delete_pressed.bind(path, del_btn))
+		row.add_child(del_btn)
+		_slot_box.add_child(row)
+
+func _on_slot_load_pressed(path: String) -> void:
+	if _transitioning or _confirming_new_game:
+		return
+	var kind := SaveService.peek_save_kind(path)
+	if kind == SaveService.MODE_MULTIPLAYER:
+		if GameManager.start_host() != OK:
+			_set_feedback("Could not start host (port %d may be in use)" % GameManager.MULTIPLAYER_PORT)
+			return
+		_set_feedback("")
+		_start_game(true, path)
+		return
+	if kind != SaveService.MODE_SINGLE or not SaveService.validate_save_file(path):
+		_set_feedback("Save file is invalid")
+		_refresh_slots()
+		return
+	_set_feedback("")
+	_start_game(true, path)
+
+func _on_slot_delete_pressed(path: String, btn: Button) -> void:
+	if _transitioning:
+		return
+	if _confirm_delete_path != path:
+		_confirm_delete_path = path
+		if btn != null:
+			btn.text = "Sure?"
+		_set_feedback("Press Delete again to erase this save")
+		return
+	_confirm_delete_path = ""
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	if FileAccess.file_exists(path + ".meta.json"):
+		DirAccess.remove_absolute(path + ".meta.json")
+	_set_feedback("Save deleted")
+	_refresh_slots()
+	_refresh_continue_button()
 
 func _set_all_buttons_enabled(enabled: bool) -> void:
 	for button in [_continue_button, _new_game_button, _settings_button, _multiplayer_button, _quit_button, _confirm_new_game_button, _cancel_new_game_button]:
 		if button != null:
 			button.disabled = not enabled
+	_set_slot_buttons_enabled(enabled)
+
+func _set_slot_buttons_enabled(enabled: bool) -> void:
+	if _slot_box == null:
+		return
+	for child in _slot_box.get_children():
+		_set_buttons_enabled_deep(child, enabled)
+
+func _set_buttons_enabled_deep(node: Node, enabled: bool) -> void:
+	if node is Button:
+		(node as Button).disabled = not enabled
+	for child in node.get_children():
+		_set_buttons_enabled_deep(child, enabled)
 
 func _set_feedback(text: String) -> void:
 	if _feedback_label != null:

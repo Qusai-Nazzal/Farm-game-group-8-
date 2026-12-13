@@ -177,6 +177,22 @@ func _do_day_advance(new_minutes: int) -> void:
 
 	day_advanced.emit(_day)
 	_emit_signalbus_day_time()
+	_maybe_autosave()
+
+## F7 autosave at the day boundary (host/SP only; slot resolved by
+## SaveService's current_slot_path, defaulting to the legacy path).
+func _maybe_autosave() -> void:
+	if not _is_clock_authority():
+		return
+	var gm := get_tree().root.get_node_or_null("GameManager") if is_inside_tree() else null
+	if gm == null or not gm.has_method("is_autosave_enabled") or not bool(gm.call("is_autosave_enabled")):
+		return
+	var farm := get_parent()
+	if farm == null or farm.get_parent() == null:
+		return
+	var saver := farm.get_parent().get_node_or_null("SaveService")
+	if saver != null and saver.has_method("save_game"):
+		saver.call("save_game")
 
 ## HUD daypart buckets (kept identical to hud.gd's icon mapping).
 static func daypart_for_minutes(minutes: int) -> int:

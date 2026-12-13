@@ -180,6 +180,34 @@ func request_move_slot(from_index: int, to_index: int) -> bool:
 		return true
 	return _inventory.move_slot(from_index, to_index)
 
+## F7 split entry point (mirrors request_move_slot authority rules).
+func request_split_slot(from_index: int, to_index: int, count: int) -> bool:
+	_inventory = _resolve_inventory()
+	if _inventory == null:
+		return false
+	if from_index < 0 or from_index >= _inventory.slot_count or to_index < 0 or to_index >= _inventory.slot_count or count < 1:
+		return false
+	if _game_mode() == 2:
+		var manager := _get_farming_manager()
+		if manager == null:
+			return false
+		manager.rpc_id(1, "request_split_slot", from_index, to_index, count)
+		return true
+	return _inventory.split_slot(from_index, to_index, count)
+
+## F7 sort entry point (mirrors request_move_slot authority rules).
+func request_sort_inventory() -> bool:
+	_inventory = _resolve_inventory()
+	if _inventory == null:
+		return false
+	if _game_mode() == 2:
+		var manager := _get_farming_manager()
+		if manager == null:
+			return false
+		manager.rpc_id(1, "request_sort_inventory")
+		return true
+	return _inventory.sort_inventory()
+
 func _resolve_inventory() -> PlayerInventory:
 	if _inventory == null:
 		_inventory = get_node_or_null("PlayerInventory") as PlayerInventory

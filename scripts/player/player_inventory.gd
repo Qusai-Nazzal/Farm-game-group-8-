@@ -156,6 +156,90 @@ func move_slot(from_index: int, to_index: int) -> bool:
 	_emit_inventory_changed()
 	return true
 
+## F7 stack split: moves `count` units (1 <= count < source quantity)
+## from one slot to another (empty or same-item with room). Atomic:
+## invalid requests change nothing.
+func split_slot(from_index: int, to_index: int, count: int) -> bool:
+	_ensure_slots()
+	if from_index < 0 or from_index >= slot_count or to_index < 0 or to_index >= slot_count:
+		return false
+	if from_index == to_index or count < 1:
+		return false
+	var source: Dictionary = _slots[from_index]
+	var item := StringName(source.get("item_id", &""))
+	var source_quantity := int(source.get("quantity", 0))
+	if item == &"" or source_quantity <= 0 or count >= source_quantity:
+		return false
+	var destination: Dictionary = _slots[to_index]
+	var dest_item := StringName(destination.get("item_id", &""))
+	var dest_quantity := int(destination.get("quantity", 0))
+	if dest_item == &"" or dest_quantity <= 0:
+		_slots[to_index] = {"item_id": item, "quantity": count}
+	elif dest_item == item:
+		var max_stack := _get_max_stack(item)
+		if max_stack <= 0:
+			return false
+		var moved := mini(count, max_stack - dest_quantity)
+		if moved <= 0:
+			return false
+		destination["quantity"] = dest_quantity + moved
+		_slots[to_index] = destination
+		source["quantity"] = source_quantity - moved
+		_slots[from_index] = source
+		_emit_inventory_changed()
+		return true
+	else:
+		return false
+	source["quantity"] = source_quantity - count
+	_slots[from_index] = source
+	_emit_inventory_changed()
+	return true
+
+## F7 auto-stack + sort: merges same-item stacks (respecting max_stack)
+## and orders slots by (category, item id). Returns false when the
+## inventory is already in sorted/merged form (no snapshot churn).
+func sort_inventory() -> bool:
+	_ensure_slots()
+	var totals: Dictionary = {}
+	for slot in _slots:
+		var item := StringName(slot.get("item_id", &""))
+		var qty := int(slot.get("quantity", 0))
+		if item == &"" or qty <= 0:
+			continue
+		totals[item] = int(totals.get(item, 0)) + qty
+	if totals.is_empty():
+		return false
+	var ids: Array = totals.keys()
+	ids.sort_custom(func(a, b) -> bool: return _sort_key(a) < _sort_key(b))
+	var rebuilt: Array[Dictionary] = []
+	for id_v in ids:
+		var item_id := id_v as StringName
+		var remaining := int(totals[item_id])
+		var max_stack := maxi(1, _get_max_stack(item_id))
+		while remaining > 0:
+			var take := mini(max_stack, remaining)
+			rebuilt.append({"item_id": item_id, "quantity": take})
+			remaining -= take
+	while rebuilt.size() < slot_count:
+		rebuilt.append(_empty_slot())
+	rebuilt.resize(slot_count)
+	if rebuilt == _slots:
+		return false
+	_slots = rebuilt
+	_selected_slot = clampi(_selected_slot, 0, slot_count - 1)
+	_emit_inventory_changed()
+	return true
+
+func _sort_key(item_id: StringName) -> String:
+	return "%02d:%s" % [_sort_category(item_id), str(item_id)]
+
+func _sort_category(item_id: StringName) -> int:
+	if database != null and database.has_method("get_item"):
+		var definition = database.call("get_item", item_id)
+		if definition != null:
+			return int(definition.category)
+	return 9
+
 ## How many more of item_id would fit right now: remaining space in
 ## matching stacks plus max_stack per empty slot. Mirrors add_item's
 ## fill order (existing stacks first, then empty slots).

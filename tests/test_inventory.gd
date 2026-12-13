@@ -228,6 +228,44 @@ func _init() -> void:
 	_check(cap_inv.capacity_for(&"does_not_exist") == 0, "unknown item capacity is 0")
 	cap_inv.free()
 
+	# --- F7 split_slot: partial splits, capped merges, rejections ---
+	var sp_inv := _setup_inventory(database, {
+		0: {"item_id": "hoe", "quantity": 1},
+		2: {"item_id": "carrot", "quantity": 10},
+		5: {"item_id": "carrot", "quantity": 18},
+	})
+	_check(sp_inv.split_slot(2, 8, 4), "split to empty slot accepted")
+	_check(int(sp_inv.get_slot(2).get("quantity", 0)) == 6, "split source keeps remainder 6")
+	_check(int(sp_inv.get_slot(8).get("quantity", 0)) == 4, "split destination receives 4")
+	_check(sp_inv.split_slot(2, 5, 4), "split merge into same-item stack accepted (capped)")
+	_check(int(sp_inv.get_slot(5).get("quantity", 0)) == 20, "split merge fills to max_stack")
+	_check(int(sp_inv.get_slot(2).get("quantity", 0)) == 4, "split merge remainder preserved")
+	_check(not sp_inv.split_slot(2, 0, 1), "split into different item rejected")
+	_check(not sp_inv.split_slot(2, 3, 4), "split of full source quantity rejected")
+	_check(not sp_inv.split_slot(2, 3, 0), "split of zero rejected")
+	_check(sp_inv.get_count(&"carrot") == 28, "split conserves total (28)")
+	sp_inv.free()
+
+	# --- F7 sort_inventory: merge + category/id order ---
+	var so_inv := _setup_inventory(database, {
+		0: {"item_id": "hoe", "quantity": 1},
+		1: {"item_id": "carrot", "quantity": 7},
+		2: {"item_id": "carrot_seed", "quantity": 3},
+		3: {"item_id": "wheat", "quantity": 20},
+		4: {"item_id": "carrot", "quantity": 9},
+		5: {"item_id": "carrot_seed", "quantity": 4},
+	})
+	_check(so_inv.sort_inventory(), "sort applies to scrambled inventory")
+	_check(StringName(so_inv.get_slot(0).get("item_id", &"")) == &"carrot_seed", "seeds sort first")
+	_check(int(so_inv.get_slot(0).get("quantity", 0)) == 7, "seed stacks merged to 7")
+	_check(StringName(so_inv.get_slot(1).get("item_id", &"")) == &"carrot", "crops after seeds")
+	_check(int(so_inv.get_slot(1).get("quantity", 0)) == 16, "carrot stacks merged to 16")
+	_check(StringName(so_inv.get_slot(2).get("item_id", &"")) == &"wheat", "wheat after carrot (id order)")
+	_check(StringName(so_inv.get_slot(3).get("item_id", &"")) == &"hoe", "tools last")
+	_check(so_inv.get_count(&"carrot") == 16 and so_inv.get_count(&"wheat") == 20, "sort conserves totals")
+	_check(not so_inv.sort_inventory(), "second sort is a no-op")
+	so_inv.free()
+
 	var full := _setup_inventory(database, {
 		0: {"item_id": "carrot", "quantity": 20}, 1: {"item_id": "carrot", "quantity": 20},
 		2: {"item_id": "carrot", "quantity": 20}, 3: {"item_id": "carrot", "quantity": 20},
