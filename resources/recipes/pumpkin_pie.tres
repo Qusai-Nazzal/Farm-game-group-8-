@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"pumpkin_pie"
+display_name = "Pumpkin Pie"
+description = "A golden pumpkin pie, baked fresh."
+ingredients = {"pumpkin": 1, "wheat": 1}
+output_item_id = &"pumpkin_pie"
+output_quantity = 1
+category = &"food"

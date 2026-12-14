@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"omelette"
+display_name = "Omelette"
+description = "Eggs and tomato, folded fluffy."
+ingredients = {"egg": 2, "tomato": 1}
+output_item_id = &"omelette"
+output_quantity = 1
+category = &"food"

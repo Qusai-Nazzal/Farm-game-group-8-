@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CropDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/farming/crop_data.gd" id="1_x7btd"]
+
+[resource]
+script = ExtResource("1_x7btd")
+crop_id = &"turnip"
+display_name = "Turnip"
+seed_item_id = &"turnip_seed"
+yield_item_id = &"turnip"
+seasons = Array[int]([0, 3])
+growth_days = 1
+stage_atlas_coords = Array[Vector2i]([Vector2i(1, 2), Vector2i(3, 2)])
