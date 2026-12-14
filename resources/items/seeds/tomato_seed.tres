@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3 uid="uid://bi84ewowcorf8"]
+
+[ext_resource type="Texture2D" uid="uid://citapbci8q4jj" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="1_t1wea"]
+[ext_resource type="Script" uid="uid://b6wt5r34f5bk" path="res://scripts/items/item_data.gd" id="2_2ql4f"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bcmuw"]
+atlas = ExtResource("1_t1wea")
+region = Rect2(144, 48, 16, 16)
+
+[resource]
+script = ExtResource("2_2ql4f")
+id = &"tomato_seed"
+display_name = "Tomato Seeds"
+description = "Prototype tomato seeds. Plant on tilled soil."
+icon = SubResource("AtlasTexture_bcmuw")
+category = 0
+max_stack = 20
+buy_price = 20

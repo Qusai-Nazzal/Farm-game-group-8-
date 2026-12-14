@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"vegetable_stew"
+display_name = "Vegetable Stew"
+description = "A hearty stew of carrot, cabbage and turnip."
+ingredients = {"carrot": 1, "cabbage": 1, "turnip": 1}
+output_item_id = &"vegetable_stew"
+output_quantity = 1
+category = &"food"

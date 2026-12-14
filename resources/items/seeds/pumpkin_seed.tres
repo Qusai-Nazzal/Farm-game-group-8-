@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3 uid="uid://bpf4dqdgm5fkq"]
+
+[ext_resource type="Script" uid="uid://b6wt5r34f5bk" path="res://scripts/items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" uid="uid://bvyxk5vvax7iy" path="res://vendor/thetogi/StarterVillage/16x16/farming/crops_growth_sheet.png" id="1_sheet"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pseed"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 48, 16, 16)
+
+[resource]
+script = ExtResource("1_item")
+id = &"pumpkin_seed"
+display_name = "Pumpkin Seeds"
+description = "Pumpkin seeds. Plant on tilled soil; slow but valuable."
+icon = SubResource("AtlasTexture_pseed")
+category = 0
+max_stack = 20
+buy_price = 30
