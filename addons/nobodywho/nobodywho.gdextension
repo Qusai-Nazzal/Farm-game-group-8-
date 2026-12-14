@@ -1,0 +1,31 @@
+; NobodyWho Godot GDExtension manifest.
+; Pinned from upstream release nobodywho-godot-v14.0.0 (see docs/nobodywho.md).
+; Trimmed to the Windows x86_64 library for this project; restore the other
+; platform [libraries] entries and drop in the matching binaries from the
+; release zip to enable editor/export builds on other platforms.
+[configuration]
+
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.6
+reloadable = true
+
+[libraries]
+
+windows.debug.x86_64 =   "res://addons/nobodywho/libnobodywho-godot-x86_64-pc-windows-msvc-release.dll"
+windows.release.x86_64 = "res://addons/nobodywho/libnobodywho-godot-x86_64-pc-windows-msvc-release.dll"
+
+[icons]
+NobodyWhoModel =            "res://addons/nobodywho/icon.svg"
+NobodyWhoChat =             "res://addons/nobodywho/icon.svg"
+NobodyWhoTokenStream =      "res://addons/nobodywho/icon.svg"
+NobodyWhoTool =             "res://addons/nobodywho/icon.svg"
+NobodyWhoSamplerConfig =    "res://addons/nobodywho/icon.svg"
+NobodyWhoSamplerBuilder =   "res://addons/nobodywho/icon.svg"
+NobodyWhoSamplerPresets =   "res://addons/nobodywho/icon.svg"
+NobodyWho =                 "res://addons/nobodywho/icon.svg"
+NobodyWhoSpeechToText =     "res://addons/nobodywho/icon.svg"
+NobodyWhoTextToSpeech =     "res://addons/nobodywho/icon.svg"
+NobodyWhoEncoder =             "res://addons/nobodywho/icon.svg"
+NobodyWhoCrossEncoder =             "res://addons/nobodywho/icon.svg"
+NobodyWhoPrompt =             "res://addons/nobodywho/icon.svg"
+NobodyWhoVoiceActivityDetection = "res://addons/nobodywho/icon.svg"
