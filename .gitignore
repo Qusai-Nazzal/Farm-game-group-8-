@@ -1,0 +1,30 @@
+# Godot 4+ specific ignores
+.godot/
+
+# Godot import/export caches
+.import/
+export.cfg
+export_presets.cfg
+*.translation
+
+# Mono-specific ignores (not used by standard build)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Local AI model files (never commit models)
+models/ai/*.gguf
+models/ai/*.bin
+models/ai/*.ggml
+
+# OS / editor generated
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Local evaluation-only material (never commit third-party eval assets)
+eval/
+
+# Local TheTogi vendor assets (separately acquired; never commit raw assets.
+# See docs/thetogi_vendor_setup.md)
+/vendor/thetogi/
