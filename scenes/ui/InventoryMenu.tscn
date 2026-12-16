@@ -1,0 +1,6 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/ui/farm_panel.gd" id="1"]
+[node name="InventoryMenu" type="CanvasLayer"]
+visible = false
+layer = 15
+script = ExtResource("1")

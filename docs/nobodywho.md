@@ -30,7 +30,11 @@ whenever the model is loading, unavailable, cancelled, or timed out.
 - **NobodyWho/Qwen_Qwen3-0.6B-GGUF**, file `Qwen_Qwen3-0.6B-Q4_K_M.gguf`
   (484,220,608 bytes), loaded via
   `hf://NobodyWho/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q4_K_M.gguf`.
-- Downloaded **once** on first use into the per-user NobodyWho cache
+- On UI-Design the service checks `res://models/ai/model.gguf`, then the
+  named GGUF in that directory, then the documented Windows cache.
+  Without a local copy, built-in dialogue stays active. The original
+  remote source is opt-in via the OliverService inspector property
+  `allow_model_download` (off by default). NobodyWho uses the cache
   (`%LOCALAPPDATA%\nobodywho\models\NobodyWho\Qwen_Qwen3-0.6B-GGUF\` on
   Windows) and then fully offline. Model weights are **never committed to
   Git** (they live outside the repository). First download needs internet.
@@ -168,11 +172,8 @@ initial-sync bundle.
 - **Model files: downloaded, never committed.** The 484,220,608-byte GGUF
   lives outside the repo in the per-user NobodyWho cache
   (`%LOCALAPPDATA%\nobodywho\models\NobodyWho\Qwen_Qwen3-0.6B-GGUF\` on
-  Windows). It is fetched from Hugging Face on **first use on that
-  machine** (needs internet once, ~15.8 s measured including download on
-  the dev laptop, longer on slow connections) and loaded fully offline
-  afterwards. A release therefore does **not** contain the model; each
-  player's machine downloads it independently. If offline-first
+  Windows). A first-use fetch from Hugging Face requires the explicit
+  download opt-in above. A release excludes the weights. If offline-first
   distribution is ever required, the weights would have to be bundled
   deliberately under Apache-2.0 terms — that is not the current setup.
 - **GPU/CPU:** inference uses Vulkan when available (independent of the
@@ -186,8 +187,8 @@ initial-sync bundle.
 - **Release checklist:** export with Godot 4.8 → include the real
   (non-pointer) Windows DLL via LFS-aware packaging → ship
   `addons/nobodywho/LICENSE` → verify a clean machine can clone/pull,
-  launch, talk to Oliver (first run downloads the model; later runs are
-  offline), and host a co-op session where the client talks to Oliver
+  launch, talk to Oliver with and without a cached model, and host a
+  co-op session where the client talks to Oliver
   through the host. No additional models are downloaded by the game.
 
 ## Removing the integration
