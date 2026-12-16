@@ -17,7 +17,7 @@ const EGG_ITEM_ID := &"egg"
 const INTERACT_RANGE := 48.0
 const WALK_SPEED := 16.0
 const SYNC_INTERVAL := 0.25
-const VENDOR_ANIMALS := "res://vendor/thetogi/StarterVillage/16x16/animals"
+const VENDOR_ANIMALS := "res://assets/sprites/farm"
 
 @export var coop_rect: Rect2 = Rect2(10, 282, 76, 74)
 
