@@ -1,0 +1,189 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/settings_panel.gd" id="1_setp"]
+
+[node name="SettingsPanel" type="VBoxContainer" unique_id=770030001]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+script = ExtResource("1_setp")
+
+[node name="Heading" type="Label" parent="." unique_id=770030002]
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Settings"
+horizontal_alignment = 1
+
+[node name="DisplayRow" type="HBoxContainer" parent="." unique_id=770080001]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="WindowedButton" type="Button" parent="DisplayRow" unique_id=770030004]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Windowed"
+
+[node name="FullscreenButton" type="Button" parent="DisplayRow" unique_id=770030005]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Fullscreen"
+
+[node name="CurrentModeLabel" type="Label" parent="." unique_id=770030006]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Current: Windowed"
+horizontal_alignment = 1
+
+[node name="AudioCaptionLabel" type="Label" parent="." unique_id=770080002]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"Caption"
+text = "Audio"
+horizontal_alignment = 1
+
+[node name="MasterRow" type="HBoxContainer" parent="." unique_id=770080003]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="MasterCaption" type="Label" parent="MasterRow" unique_id=770080004]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+mouse_filter = 2
+text = "Master"
+
+[node name="MasterSlider" type="HSlider" parent="MasterRow" unique_id=770080005]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+max_value = 1.0
+step = 0.01
+value = 1.0
+
+[node name="MasterValue" type="Label" parent="MasterRow" unique_id=770080006]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+mouse_filter = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MuteCheck" type="CheckBox" parent="MasterRow" unique_id=770080021]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(62, 0)
+layout_mode = 2
+focus_mode = 2
+text = "Mute"
+
+[node name="MusicRow" type="HBoxContainer" parent="." unique_id=770080007]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="MusicCaption" type="Label" parent="MusicRow" unique_id=770080008]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+mouse_filter = 2
+text = "Music"
+
+[node name="MusicSlider" type="HSlider" parent="MusicRow" unique_id=770080009]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+max_value = 1.0
+step = 0.01
+value = 0.65
+
+[node name="MusicValue" type="Label" parent="MusicRow" unique_id=770080010]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+mouse_filter = 2
+text = "65%"
+horizontal_alignment = 2
+
+[node name="SfxRow" type="HBoxContainer" parent="." unique_id=770080011]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="SfxCaption" type="Label" parent="SfxRow" unique_id=770080012]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+mouse_filter = 2
+text = "SFX"
+
+[node name="SfxSlider" type="HSlider" parent="SfxRow" unique_id=770080013]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+max_value = 1.0
+step = 0.01
+value = 0.9
+
+[node name="SfxValue" type="Label" parent="SfxRow" unique_id=770080014]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+mouse_filter = 2
+text = "90%"
+horizontal_alignment = 2
+
+[node name="UiRow" type="HBoxContainer" parent="." unique_id=770080015]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="UiCaption" type="Label" parent="UiRow" unique_id=770080016]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+mouse_filter = 2
+text = "UI"
+
+[node name="UiSlider" type="HSlider" parent="UiRow" unique_id=770080017]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+max_value = 1.0
+step = 0.01
+value = 0.85
+
+[node name="UiValue" type="Label" parent="UiRow" unique_id=770080018]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+mouse_filter = 2
+text = "85%"
+horizontal_alignment = 2
+
+[node name="FeedbackLabel" type="Label" parent="." unique_id=770030007]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+theme_type_variation = &"Caption"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BackButton" type="Button" parent="." unique_id=770030008]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 30)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 2
+text = "Back"

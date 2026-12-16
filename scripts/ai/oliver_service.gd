@@ -19,8 +19,6 @@ const MEMORY_SCHEMA_VERSION := 1
 const MAX_RECENT_TOPICS := 4
 const TOPICS_ALLOWLIST: Array[String] = ["farming", "planting", "watering", "harvesting", "crops", "inventory", "shop", "objectives", "daily_routine", "general_conversation"]
 const MODEL_PATH := "hf://NobodyWho/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q4_K_M.gguf"
-## A fresh UI session must not start a large download without an opt-in.
-@export var allow_model_download := false
 const GENERATION_TIMEOUT_SECONDS := 20.0
 const MODEL_LOAD_TIMEOUT_SECONDS := 60.0
 const MODEL_LOAD_RETRY_COOLDOWN_MSEC := 30000
@@ -153,10 +151,6 @@ func _start_model_load() -> void:
 	if not ClassDB.class_exists("NobodyWhoChat") or not ClassDB.class_exists("NobodyWhoModel"):
 		_model_failed = true
 		return
-	var path := _model_source()
-	if path.is_empty():
-		_model_failed = true
-		return
 	_model_failed = false
 	_model_loading = true
 	_load_attempt_id += 1
@@ -167,20 +161,10 @@ func _start_model_load() -> void:
 		_load_timer.timeout.connect(_on_model_load_timeout)
 		add_child(_load_timer)
 	_load_timer.start(MODEL_LOAD_TIMEOUT_SECONDS)
-	_load_model_async(attempt, path)
+	_load_model_async(attempt)
 
-func _model_source() -> String:
-	var relative := MODEL_PATH.trim_prefix("hf://")
-	var candidates := ["res://models/ai/model.gguf", "res://models/ai/" + relative.get_file()]
-	if OS.has_environment("LOCALAPPDATA"):
-		candidates.append(OS.get_environment("LOCALAPPDATA").path_join("nobodywho/models").path_join(relative))
-	for candidate in candidates:
-		if FileAccess.file_exists(candidate):
-			return ProjectSettings.globalize_path(candidate)
-	return MODEL_PATH if allow_model_download else ""
-
-func _load_model_async(attempt: int, path: String) -> void:
-	var model = await NobodyWhoModel.create(path, {})
+func _load_model_async(attempt: int) -> void:
+	var model = await NobodyWhoModel.create(MODEL_PATH, {})
 	if attempt != _load_attempt_id:
 		# Timed out or superseded by a newer attempt: a stale completion
 		# must not overwrite the current load state or leak a duplicate.
@@ -627,7 +611,7 @@ func _is_other_modal_open() -> bool:
 	var main_node := farm.get_parent() if farm != null else null
 	if main_node == null:
 		return false
-	for modal_name in ["InventoryMenu", "ShopMenu", "CraftingMenu", "QuestLog", "DaySummary", "PauseMenu"]:
+	for modal_name in ["InventoryMenu", "ShopMenu", "DaySummary", "PauseMenu"]:
 		var modal := main_node.get_node_or_null(modal_name)
 		if modal != null and bool(modal.get("visible")):
 			return true

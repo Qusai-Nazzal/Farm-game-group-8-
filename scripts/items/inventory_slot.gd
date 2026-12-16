@@ -16,10 +16,9 @@ var _icon_overrides: Dictionary = {}
 const ICON_PATHS: Dictionary = {
 	&"hoe": "res://assets/ui/icons/hoe.png",
 	&"watering_can": "res://assets/ui/icons/watering_can.png",
-	&"seed_bag": "res://assets/ui/icons/seed_bag.png",
-	&"pumpkin": "res://assets/ui/icons/pumpkin.png",
-	&"cabbage": "res://assets/ui/icons/cabbage.png",
-	&"wheat": "res://assets/ui/icons/wheat.png",
+	&"carrot_seed": "res://assets/ui/icons/seed_bag.png",
+	&"turnip_seed": "res://assets/ui/icons/seed_bag.png",
+	&"tomato_seed": "res://assets/ui/icons/seed_bag.png",
 	&"carrot": "res://assets/ui/icons/carrot.png",
 	&"turnip": "res://assets/ui/icons/turnip.png",
 	&"tomato": "res://assets/ui/icons/tomato.png",
@@ -34,7 +33,6 @@ const ICON_PATHS: Dictionary = {
 }
 
 @onready var _icon: TextureRect = %Icon
-@onready var _seed_crop: TextureRect = $Art/SeedCrop
 @onready var _fallback_label: Label = %FallbackLabel
 @onready var _quantity_label: Label = %QuantityLabel
 @onready var _key_label: Label = %KeyLabel
@@ -57,7 +55,6 @@ func _ready() -> void:
 	_ready_done = true
 
 func set_empty(key_text: String = "", selected: bool = false) -> void:
-	_seed_crop.hide()
 	_item_id = &""
 	_last_quantity = -1
 	tooltip_text = ""
@@ -87,13 +84,6 @@ func set_item(definition: ItemDefinition, quantity: int, selected: bool = false,
 	_last_quantity = quantity
 	tooltip_text = definition.display_name
 	var override_tex: Texture2D = _icon_overrides.get(definition.id, null)
-	_seed_crop.hide()
-	if str(definition.id).ends_with("_seed"):
-		var crop := StringName(str(definition.id).trim_suffix("_seed"))
-		_seed_crop.texture = _icon_overrides.get(crop)
-		if _seed_crop.texture:
-			_seed_crop.show()
-			override_tex = _icon_overrides[&"seed_bag"]
 	if override_tex != null:
 		_icon.texture = override_tex
 		_icon.visible = true

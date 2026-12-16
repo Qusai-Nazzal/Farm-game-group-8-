@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="ItemDefinition" format=3 uid="uid://cihhhm0s3cdhc"]
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/sprites/farm/farm_tileset.png" id="1_gbuft"]
-[ext_resource type="Script" uid="uid://b6wt5r34f5bk" path="res://scripts/items/item_data.gd" id="1_uo1gk"]
+[ext_resource type="Texture2D" path="res://assets/tilesets/farm/kenney_tiny_farm/tilemap_packed.png" id="1_gbuft"]
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_uo1gk"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_c5nsj"]
 atlas = ExtResource("1_gbuft")

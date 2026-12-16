@@ -117,9 +117,9 @@ func _tree_texture(tree_id: StringName, stage: int) -> Texture2D:
 	if stage == 0:
 		tex = load("res://assets/ui/icons/apple_sapling.png") as Texture2D
 	elif stage == 1:
-		tex = load("res://assets/sprites/farm/tree_oak_small.png") as Texture2D
+		tex = load("res://vendor/thetogi/StarterVillage/16x16/nature/tree_oak_small.png") as Texture2D
 	else:
-		var path := "res://assets/sprites/farm/tree_apple.png" if tree_id == &"apple_tree" else "res://assets/sprites/farm/tree_round_autumn.png"
+		var path := "res://vendor/thetogi/StarterVillage/16x16/nature/tree_apple.png" if tree_id == &"apple_tree" else "res://vendor/thetogi/StarterVillage/16x16/nature/tree_round_autumn.png"
 		tex = load(path) as Texture2D
 	_tree_textures[key] = tex
 	return tex

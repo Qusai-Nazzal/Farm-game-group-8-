@@ -4,95 +4,139 @@ extends CanvasLayer
 signal message_submitted(text: String)
 signal user_closed_dialogue
 
-var log_view: RichTextLabel
-var entry: LineEdit
-var send: Button
-var status: Label
-var busy := false
+@onready var _history_label: RichTextLabel = %HistoryLabel
+@onready var _input_line: LineEdit = %InputLine
+@onready var _send_button: Button = %SendButton
+@onready var _close_button: Button = %CloseButton
+@onready var _thinking_label: Label = %ThinkingLabel
+@onready var _status_label: Label = %StatusLabel
+@onready var _panel: PanelContainer = $Root/Panel
 
-func _ready():
-	hide()
-	var body := FarmUI.card(self, 436)
-	var heading := FarmUI.row(body)
-	var portrait := TextureRect.new()
-	var atlas := AtlasTexture.new()
-	atlas.atlas = preload("res://assets/sprites/characters/oliver_anim.png")
-	atlas.region = Rect2(0,0,16,24)
-	portrait.texture = atlas
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	portrait.custom_minimum_size = Vector2(28,42)
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	heading.add_child(portrait)
-	FarmUI.label(heading, "Farmer Oliver", 20)
-	log_view = RichTextLabel.new()
-	log_view.custom_minimum_size.y = 142
-	log_view.scroll_following = true
-	log_view.selection_enabled = true
-	log_view.add_theme_color_override("default_color",Color("4c352c"))
-	body.add_child(log_view)
-	status = FarmUI.label(body, "", 12)
-	var line := FarmUI.row(body)
-	entry = LineEdit.new()
-	entry.placeholder_text = "Ask about your farm..."
-	entry.max_length = 500
-	entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	entry.text_submitted.connect(_submit)
-	line.add_child(entry)
-	send = FarmUI.button(line, "Send", func(): _submit(entry.text))
-	FarmUI.button(line, "Close", _dismiss)
-	if get_parent().has_signal("message_appended"):
-		get_parent().message_appended.connect(_append)
-		get_parent().generation_state_changed.connect(func(active): busy = active)
+var _service: Node
+var _fade_tween: Tween
+var _status_tween: Tween
 
-func _process(_delta):
-	if not visible:
-		return
-	send.disabled = busy or entry.text.strip_edges().is_empty()
-	if busy:
-		status.text = "Waiting for Oliver..."
-	elif not multiplayer.is_server():
-		status.text = "Via host  /  Replies may use built-in dialogue"
-	elif get_parent().is_model_available():
-		status.text = "Local AI available"
-	elif get_parent().is_model_loading():
-		status.text = "Loading AI  /  Built-in dialogue available"
+func _ready() -> void:
+	visible = false
+	if _send_button != null and not _send_button.pressed.is_connected(_on_send_pressed):
+		_send_button.pressed.connect(_on_send_pressed)
+	if _close_button != null and not _close_button.pressed.is_connected(_on_close_pressed):
+		_close_button.pressed.connect(_on_close_pressed)
+	if _input_line != null and not _input_line.text_submitted.is_connected(_on_input_submitted):
+		_input_line.text_submitted.connect(_on_input_submitted)
+	_service = get_parent()
+	var service := _service
+	if service != null and service.has_signal("message_appended"):
+		var callable := Callable(self, "_on_message_appended")
+		if not service.is_connected("message_appended", callable):
+			service.connect("message_appended", callable)
+	if service != null and service.has_signal("generation_state_changed"):
+		var gen_callable := Callable(self, "_on_generation_state_changed")
+		if not service.is_connected("generation_state_changed", gen_callable):
+			service.connect("generation_state_changed", gen_callable)
+
+func open_dialogue() -> void:
+	visible = true
+	if _panel != null:
+		if _fade_tween != null and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_panel.modulate.a = 0.0
+		_fade_tween = create_tween()
+		_fade_tween.tween_property(_panel, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _input_line != null:
+		_input_line.grab_focus()
+
+func close_dialogue() -> void:
+	if _thinking_label != null:
+		_thinking_label.visible = false
+	if _input_line != null:
+		if _input_line.has_focus():
+			_input_line.release_focus()
+		_input_line.text = ""
+	if _panel != null and is_inside_tree():
+		if _fade_tween != null and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_fade_tween = create_tween()
+		_fade_tween.tween_property(_panel, "modulate:a", 0.0, 0.12)
+		_fade_tween.tween_callback(func() -> void: visible = false)
 	else:
-		status.text = "Local AI unavailable  /  Using built-in dialogue"
+		visible = false
 
-func _submit(value: String):
-	if busy or value.strip_edges().is_empty():
+func reset_history(entries: Array) -> void:
+	if _history_label == null:
 		return
-	entry.clear()
-	message_submitted.emit(value.strip_edges())
-	entry.grab_focus()
+	_history_label.text = ""
+	for entry in entries:
+		append_message(str(entry.get("role", "")), str(entry.get("text", "")))
 
-func _append(role: String, message: String):
-	log_view.push_color(Color("286254") if role == "player" else Color("864124"))
-	log_view.add_text(("You" if role == "player" else "Oliver") + "   ")
-	log_view.pop()
-	log_view.add_text(message + "\n\n")
+func append_message(role: String, text: String) -> void:
+	if _history_label == null:
+		return
+	var escaped := text.replace("[", "\\[")
+	if role == "oliver":
+		_history_label.append_text("[color=#a8742c]Oliver:[/color] " + escaped + "\n\n")
+	else:
+		_history_label.append_text("[color=#9fd8ff]You:[/color] " + escaped + "\n\n")
 
-func reset_history(history: Array):
-	log_view.clear()
-	for line in history:
-		_append(line.role, line.text)
+func _on_message_appended(role: String, text: String) -> void:
+	append_message(role, text)
 
-func open_dialogue():
-	reset_history(get_parent().get_history())
-	show()
-	FarmUI.fade_in(log_view.get_parent())
-	entry.grab_focus()
+func _on_generation_state_changed(busy: bool) -> void:
+	if _thinking_label != null:
+		_thinking_label.visible = busy
+	if busy:
+		if _status_label != null:
+			_status_label.visible = false
+	else:
+		_update_status_note()
 
-func close_dialogue():
-	busy = false
-	entry.clear()
-	hide()
+func _update_status_note() -> void:
+	if _status_label == null or _service == null:
+		return
+	# Clients never load the model; the host's generation state drives
+	# their thinking label, and no offline note applies to them.
+	if GameManager.current_mode == GameManager.GameMode.COOP_CLIENT:
+		return
+	if not _service.has_method("is_model_available") or bool(_service.call("is_model_available")):
+		return
+	var loading := _service.has_method("is_model_loading") and bool(_service.call("is_model_loading"))
+	_show_status("Oliver is warming up..." if loading else "Offline - Oliver answers from memory")
 
-func _dismiss():
+func _show_status(text: String) -> void:
+	if _status_label == null:
+		return
+	_status_label.text = text
+	_status_label.visible = true
+	_status_label.modulate.a = 1.0
+	if _status_tween != null and _status_tween.is_valid():
+		_status_tween.kill()
+	_status_tween = create_tween()
+	_status_tween.tween_interval(2.2)
+	_status_tween.tween_property(_status_label, "modulate:a", 0.0, 0.4)
+	_status_tween.tween_callback(func() -> void: _status_label.visible = false)
+
+func _on_send_pressed() -> void:
+	_handle_submit()
+
+func _on_input_submitted(_text: String) -> void:
+	_handle_submit()
+
+func _handle_submit() -> void:
+	if _input_line == null:
+		return
+	var trimmed := _input_line.text.strip_edges()
+	if trimmed.is_empty():
+		return
+	_input_line.text = ""
+	message_submitted.emit(trimmed)
+	_input_line.grab_focus()
+
+func _on_close_pressed() -> void:
 	user_closed_dialogue.emit()
-	close_dialogue()
 
-func _input(event):
-	if visible and event.is_action_pressed("ui_cancel"):
+func _input(event: InputEvent) -> void:
+	# _input runs before GUI handling, so Esc closes in one press even
+	# while the LineEdit has focus (which would otherwise consume it).
+	if visible and (event.is_action_pressed("pause_game") or event.is_action_pressed("ui_cancel")):
+		user_closed_dialogue.emit()
 		get_viewport().set_input_as_handled()
-		_dismiss()

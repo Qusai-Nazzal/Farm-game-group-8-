@@ -1,6 +1,144 @@
 [gd_scene format=3]
-[ext_resource type="Script" path="res://scripts/ui/farm_panel.gd" id="1"]
-[node name="PauseMenu" type="CanvasLayer"]
+
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_7ida2"]
+[ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_n5dsq"]
+[ext_resource type="PackedScene" path="res://scenes/ui/SettingsPanel.tscn" id="3_disp"]
+
+[node name="PauseMenu" type="CanvasLayer" unique_id=1702494350]
+layer = 14
 visible = false
-layer = 15
-script = ExtResource("1")
+script = ExtResource("1_7ida2")
+
+[node name="Root" type="Control" parent="." unique_id=186158085]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("2_n5dsq")
+
+[node name="Dim" type="ColorRect" parent="Root" unique_id=905815739]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.12, 0.08, 0.05, 0.35)
+
+[node name="Panel" type="PanelContainer" parent="Root" unique_id=977186913]
+layout_mode = 0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -152.0
+offset_right = 160.0
+offset_bottom = 152.0
+theme_type_variation = &"Card"
+
+[node name="Margin" type="MarginContainer" parent="Root/Panel" unique_id=1962761882]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Body" type="VBoxContainer" parent="Root/Panel/Margin" unique_id=679901369]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="RootView" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2051399362]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="Root/Panel/Margin/Body/RootView" unique_id=193735888]
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Paused"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=999372394]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 2
+text = "Resume"
+
+[node name="SaveGameButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=770020001]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 2
+text = "Save Game"
+
+[node name="SettingsButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=770020002]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 2
+text = "Settings"
+
+[node name="ReturnToMenuButton" type="Button" parent="Root/Panel/Margin/Body/RootView" unique_id=74655242]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 2
+text = "Return to Main Menu"
+
+[node name="RootHintLabel" type="Label" parent="Root/Panel/Margin/Body/RootView" unique_id=1349114233]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Esc resume"
+horizontal_alignment = 1
+
+[node name="ConfirmView" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=327192236]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="ConfirmTitleLabel" type="Label" parent="Root/Panel/Margin/Body/ConfirmView" unique_id=1998856733]
+layout_mode = 2
+text = "Return to Main Menu?"
+horizontal_alignment = 1
+
+[node name="ConfirmTextLabel" type="Label" parent="Root/Panel/Margin/Body/ConfirmView" unique_id=1498986441]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Unsaved progress will be lost."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ConfirmReturnButton" type="Button" parent="Root/Panel/Margin/Body/ConfirmView" unique_id=104174213]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 2
+text = "Return to Menu"
+
+[node name="CancelReturnButton" type="Button" parent="Root/Panel/Margin/Body/ConfirmView" unique_id=2074742433]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 2
+text = "Cancel"
+
+[node name="SettingsPanel" parent="Root/Panel/Margin/Body" unique_id=770020003 instance=ExtResource("3_disp")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="FeedbackLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=1752227144]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+theme_type_variation = &"Caption"
+horizontal_alignment = 1
+autowrap_mode = 2

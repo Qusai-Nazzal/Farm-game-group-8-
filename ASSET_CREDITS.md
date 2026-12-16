@@ -2,26 +2,14 @@
 
 This file records every third-party asset used in the project, its source,
 license, and modification status. Add an entry **before** using a new asset.
-See [the UI design report](docs/UI_DESIGN_REPORT.md) for the current visual direction.
-
-## UI-Design working tree
-
-This branch arrived with empty asset directories. The Kenney, TheTogi
-and earlier foundation-art entries below describe historical work. Their
-missing files were not imported or redistributed for this implementation.
-
-The current 57 PNGs in `assets/sprites` and `assets/ui`, two WAVs in
-`assets/audio/sfx`, menu drawing, synthesized melody and theme are new
-project artwork and sound made for Group 8 using code. The existing
-TileSet filenames retain their historical suffixes to preserve scene
-references. Text uses Godot's built-in fallback font.
+See `docs/visual_style_guide.md` for the visual direction.
 
 Attribution is **not required** for CC0 assets, but crediting Kenney is good
 practice: *“Pixel art and fonts by Kenney (kenney.nl), CC0 1.0.”*
 
 ---
 
-## Historical third-party asset inventory
+## Third-party assets in use
 
 ### Kenney Tiny Farm
 

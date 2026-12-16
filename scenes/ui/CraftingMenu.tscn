@@ -1,6 +1,98 @@
 [gd_scene format=3]
-[ext_resource type="Script" path="res://scripts/ui/farm_panel.gd" id="1"]
-[node name="CraftingMenu" type="CanvasLayer"]
+
+[ext_resource type="Script" path="res://scripts/ui/crafting_menu.gd" id="1_craft"]
+[ext_resource type="Theme" path="res://resources/themes/GameTheme.tres" id="2_theme"]
+
+[node name="CraftingMenu" type="CanvasLayer" unique_id=2100000014]
+layer = 16
 visible = false
-layer = 15
-script = ExtResource("1")
+script = ExtResource("1_craft")
+
+[node name="Root" type="Control" parent="." unique_id=2100000015]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="Dim" type="ColorRect" parent="Root" unique_id=2100000016]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.12, 0.08, 0.05, 0.35)
+
+[node name="Panel" type="PanelContainer" parent="Root" unique_id=2100000017]
+layout_mode = 0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -176.0
+offset_top = -180.0
+offset_right = 176.0
+offset_bottom = 180.0
+theme_type_variation = &"Card"
+
+[node name="Margin" type="MarginContainer" parent="Root/Panel" unique_id=2100000018]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Body" type="VBoxContainer" parent="Root/Panel/Margin" unique_id=2100000019]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="HeaderRow" type="HBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2100000020]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="Root/Panel/Margin/Body/HeaderRow" unique_id=2100000021]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"Heading"
+text = "Crafting"
+
+[node name="CloseButton" type="Button" parent="Root/Panel/Margin/Body/HeaderRow" unique_id=2100000022]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(52, 26)
+layout_mode = 2
+focus_mode = 2
+text = "Close"
+
+[node name="RowsBox" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2100000023]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="UpgradeTitle" type="Label" parent="Root/Panel/Margin/Body" unique_id=2100000026]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"Caption"
+text = "Tool Upgrades"
+
+[node name="UpgradeBox" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2100000027]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="FeedbackLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=2100000024]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="HintLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=2100000025]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"Caption"
+text = "Esc close"
+horizontal_alignment = 1
