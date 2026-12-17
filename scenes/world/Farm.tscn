@@ -123,7 +123,7 @@ untilled_atlas_coords = Array[Vector2i]([Vector2i(6, 0), Vector2i(7, 0), Vector2
 position = Vector2(216, 264)
 
 [node name="Player2Spawn" type="Marker2D" parent="SpawnPoints" unique_id=1303001476]
-position = Vector2(328, 264)
+position = Vector2(160, 290)
 
 [node name="PlayerSpawner" type="MultiplayerSpawner" parent="." unique_id=770040001]
 spawn_path = NodePath("..")
