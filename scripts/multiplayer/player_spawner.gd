@@ -19,7 +19,11 @@ func _ready() -> void:
 	if not GameManager.server_disconnected.is_connected(_on_server_disconnected):
 		GameManager.server_disconnected.connect(_on_server_disconnected)
 	if multiplayer.is_server():
-		multiplayer.peer_connected.connect(_on_peer_connected)
+		# Remote players are spawned from FarmingManager when their
+		# loaded Farm scene requests the initial sync. Spawning here on
+		# peer_connected is too early: a menu-join client is still
+		# fading/loading, has no PlayerSpawner replica yet, and drops
+		# the spawn replication (then fails initial-sync validation).
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		# Farm is still setting up its children during _ready; spawning
 		# must wait until scene setup has completed.
@@ -35,10 +39,6 @@ func _spawn_custom(data: Variant) -> Node:
 
 func _spawn_local_player() -> void:
 	_spawn_player(multiplayer.get_unique_id())
-
-func _on_peer_connected(peer_id: int) -> void:
-	if multiplayer.is_server():
-		_spawn_player(peer_id)
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	var spawn_parent := _get_spawn_parent()
@@ -70,6 +70,18 @@ func _spawn_player(peer_id: int) -> void:
 	var spawned_node := spawn_parent.get_node_or_null(_player_name_for_peer(peer_id))
 	if spawned_node != null:
 		_on_spawned(spawned_node)
+
+## Spawn the peer's player if it does not exist yet and return it.
+## Called by the host's FarmingManager when the client's loaded Farm
+## scene requests the initial sync (see request_initial_sync).
+func ensure_player_spawned(peer_id: int) -> Node:
+	if not multiplayer.is_server():
+		return null
+	_spawn_player(peer_id)
+	var spawn_parent := _get_spawn_parent()
+	if spawn_parent == null:
+		return null
+	return spawn_parent.get_node_or_null(_player_name_for_peer(peer_id))
 
 func _get_spawn_parent() -> Node:
 	if spawn_path.is_empty():

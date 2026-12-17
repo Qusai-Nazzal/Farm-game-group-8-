@@ -308,6 +308,10 @@ func get_local_player() -> Node:
 	return get_tree().get_first_node_in_group(LOCAL_PLAYER_GROUP)
 
 func _reset_peer_to_offline() -> void:
+	# Safety: never leave SceneTree polling disabled (client join
+	# pauses it during the menu->Farm transition; see MainMenu).
+	if is_inside_tree() and get_tree() != null:
+		get_tree().multiplayer_poll = true
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
