@@ -177,6 +177,13 @@ func _on_join_pressed() -> void:
 func _on_connection_succeeded() -> void:
 	if not _join_in_progress:
 		return
+	# Freeze network processing while the menu fades and the Farm
+	# scene loads. Packets stay buffered in ENet instead of being
+	# processed before Main/Farm (and its PlayerSpawner) exist on
+	# this peer, which dropped spawns/RPCs and poisoned the scene
+	# cache ("spawner is null"). FarmingManager re-enables polling
+	# (deferred) once the client Farm scene is ready.
+	get_tree().multiplayer_poll = false
 	_join_in_progress = false
 	if _address_edit != null:
 		_address_edit.editable = true
@@ -199,6 +206,7 @@ func _on_server_disconnected() -> void:
 	_set_feedback("Connection to host lost")
 
 func _cancel_join() -> void:
+	get_tree().multiplayer_poll = true
 	GameManager.disconnect_network()
 	_join_in_progress = false
 	_transitioning = false

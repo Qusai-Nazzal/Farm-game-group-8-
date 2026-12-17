@@ -61,6 +61,7 @@ var _sync_timers: Dictionary = {}
 ## (MAX_PLAYERS is 2); consumed by the next initial sync.
 var _disconnected_client_state: Dictionary = {}
 var _sync_timeout_timer: Timer
+var _sync_retry_timer: Timer
 
 func _ready() -> void:
 	_resolve_dependencies()
@@ -70,12 +71,35 @@ func _ready() -> void:
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected_cleanup)
 	if _is_client_replica():
 		_show_sync_feedback("Syncing with host...")
-		rpc_id(1, "request_initial_sync")
+		# Send the sync request deferred, after _ready propagation has
+		# finished (PlayerSpawner sibling included). Sending it from
+		# _ready flushes buffered packets mid-propagation, before the
+		# spawner is registered, and their spawns are dropped.
+		call_deferred("_begin_client_sync")
+
+func _begin_client_sync() -> void:
+	if multiplayer.is_server():
+		return
+	var game_manager := _game_manager_node()
+	if game_manager == null or bool(game_manager.get("session_ready")):
+		return
+	_resume_multiplayer_poll()
+	rpc_id(1, "request_initial_sync")
+	if _sync_timeout_timer == null:
 		_sync_timeout_timer = Timer.new()
 		_sync_timeout_timer.one_shot = true
 		_sync_timeout_timer.timeout.connect(_on_sync_timeout)
 		add_child(_sync_timeout_timer)
 		_sync_timeout_timer.start(SYNC_TIMEOUT_SECONDS)
+	# Retrying covers a request that reaches the host before its
+	# own Farm scene/FarmingManager exists (host still loading);
+	# the host ignores duplicates while a sync is in flight.
+	if _sync_retry_timer == null:
+		_sync_retry_timer = Timer.new()
+		_sync_retry_timer.wait_time = 0.75
+		_sync_retry_timer.timeout.connect(_on_sync_retry_tick)
+		add_child(_sync_retry_timer)
+		_sync_retry_timer.start()
 
 func get_grid() -> FarmGrid:
 	return _resolve_grid()
@@ -691,6 +715,17 @@ func request_initial_sync() -> void:
 		return
 	var actor := _resolve_sender_player(sender)
 	if actor == null:
+		# This request is sent by the client's FarmingManager _ready,
+		# so its Farm scene (and PlayerSpawner replica) exists now and
+		# spawn replication will be received. Spawning on ENet
+		# peer_connected instead raced the menu->Farm scene load: the
+		# spawn was dropped and the client then failed validation for
+		# having no local player, kicking it back to the menu.
+		var spawner := _find_sibling("PlayerSpawner")
+		if spawner != null and spawner.has_method("ensure_player_spawned"):
+			spawner.call("ensure_player_spawned", sender)
+		actor = _resolve_sender_player(sender)
+	if actor == null:
 		return
 	var inventory := _resolve_inventory(actor, null)
 	if inventory == null or _session_token() == 0:
@@ -728,6 +763,36 @@ func _apply_disconnected_client_state(actor: Node, inventory: PlayerInventory, s
 	_disconnected_client_state = {}
 
 
+## Instantiate any player replicas from the initial bundle that are
+## missing on this peer. MultiplayerSpawner spawn packets that arrive
+## before the Farm scene/scene-cache exists on a joining client are
+## dropped by the engine ("spawner is null"), for the host player and
+## (in the old peer_connected flow) for the client player too. The
+## bundle already carries every player's peer/name/state, so build
+## the missing replicas from it exactly as the spawner would; their
+## MultiplayerSynchronizers then replicate normally by path.
+func _ensure_replicated_players(players: Array) -> void:
+	var farm := get_parent()
+	if farm == null:
+		return
+	var spawner := _find_sibling("PlayerSpawner")
+	for entry in players:
+		if not (entry is Dictionary):
+			continue
+		var peer_id := int((entry as Dictionary).get("peer_id", 0))
+		if peer_id <= 0:
+			continue
+		if _resolve_sender_player(peer_id) != null:
+			continue
+		if farm.get_node_or_null(_player_name_for_peer(peer_id)) != null:
+			continue
+		var node: Node = null
+		if spawner != null and spawner.has_method("_spawn_custom"):
+			node = spawner.call("_spawn_custom", peer_id) as Node
+		if node == null:
+			continue
+		farm.add_child(node)
+
 @rpc("authority", "call_remote")
 func _receive_initial_sync(bundle: Dictionary) -> void:
 	if multiplayer.is_server():
@@ -742,6 +807,7 @@ func _receive_initial_sync(bundle: Dictionary) -> void:
 		await get_tree().process_frame
 	if bool(game_manager.get("session_ready")):
 		return
+	_ensure_replicated_players(bundle.get("players", []))
 	if not _validate_initial_bundle(bundle):
 		_fail_initial_sync("Could not sync with host")
 		return
@@ -771,6 +837,8 @@ func _receive_initial_sync(bundle: Dictionary) -> void:
 	game_manager.set("session_ready", true)
 	if _sync_timeout_timer != null:
 		_sync_timeout_timer.stop()
+	if _sync_retry_timer != null:
+		_sync_retry_timer.stop()
 	rpc_id(1, "_complete_initial_sync", int(bundle["token"]))
 	_show_sync_feedback("Connected to host")
 
@@ -822,6 +890,20 @@ func _on_host_sync_timeout(peer_id: int) -> void:
 		timer.queue_free()
 	if multiplayer.is_server():
 		multiplayer.disconnect_peer(peer_id)
+
+func _resume_multiplayer_poll() -> void:
+	if is_inside_tree() and get_tree() != null:
+		get_tree().multiplayer_poll = true
+
+func _on_sync_retry_tick() -> void:
+	if multiplayer.is_server():
+		return
+	var game_manager := _game_manager_node()
+	if game_manager == null or bool(game_manager.get("session_ready")):
+		if _sync_retry_timer != null:
+			_sync_retry_timer.stop()
+		return
+	rpc_id(1, "request_initial_sync")
 
 func _on_sync_timeout() -> void:
 	var game_manager := _game_manager_node()
