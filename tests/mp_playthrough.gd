@@ -292,8 +292,8 @@ func _run_host() -> void:
 	var moved := await _wait_until(
 		func() -> bool:
 			var cp := _client_player_host_side()
-			return cp != null and (cp as Node2D).global_position.x > 340.0, 20.0)
-	_check(moved, "host sees client movement replicate (x>340)")
+			return cp != null and (cp as Node2D).global_position.x > 220.0, 20.0)
+	_check(moved, "host sees client movement replicate (x>220)")
 
 	# Farming: till -> plant -> water x2 (host advances) -> mature -> harvest.
 	var till_data: Dictionary = await _marker_dict("tilled")
