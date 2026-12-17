@@ -735,6 +735,7 @@ func request_initial_sync() -> void:
 	if save_service != null:
 		save_service.call("apply_pending_client_restore")
 	_apply_disconnected_client_state(actor, inventory, save_service)
+	_ensure_starting_tools(inventory)
 	_syncing_peers[sender] = _session_token()
 	var timer := Timer.new()
 	timer.one_shot = true
@@ -743,6 +744,21 @@ func request_initial_sync() -> void:
 	timer.start(HOST_SYNC_TIMEOUT_SECONDS)
 	_sync_timers[sender] = timer
 	rpc_id(sender, "_receive_initial_sync", _build_initial_bundle(actor, inventory))
+
+## The hoe and watering can are essential, non-consumable starting
+## tools. A joining client's authoritative inventory can miss them
+## when a continued multiplayer save recorded a tool-less client
+## inventory (pending restore above) — that left Player 2 unable to
+## till/water while harvesting still worked. Re-grant any missing
+## starting tool on the host copy before the bundle is built, so it
+## replicates to the client and is captured by the next save.
+func _ensure_starting_tools(inventory: PlayerInventory) -> void:
+	if inventory == null:
+		return
+	if inventory.get_count(PlayerInventory.STARTING_HOE_ID) <= 0:
+		inventory.add_item(PlayerInventory.STARTING_HOE_ID, 1)
+	if inventory.get_count(PlayerInventory.STARTING_WATERING_CAN_ID) <= 0:
+		inventory.add_item(PlayerInventory.STARTING_WATERING_CAN_ID, 1)
 
 ## Restores a rejoining client's stashed belongings onto its fresh
 ## player node before the initial bundle is built. Skipped when a
