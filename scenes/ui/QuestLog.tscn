@@ -64,11 +64,19 @@ layout_mode = 2
 focus_mode = 2
 text = "Close"
 
-[node name="RowsBox" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2100000039]
+[node name="RowsScroll" type="ScrollContainer" parent="Root/Panel/Margin/Body" unique_id=2100000041]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="RowsBox" type="VBoxContainer" parent="Root/Panel/Margin/Body/RowsScroll" unique_id=2100000039]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="HintLabel" type="Label" parent="Root/Panel/Margin/Body" unique_id=2100000040]
 layout_mode = 2

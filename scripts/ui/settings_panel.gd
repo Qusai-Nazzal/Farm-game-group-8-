@@ -29,6 +29,9 @@ var _current_mode: String = MODE_WINDOWED
 var _capture_action: StringName = &""
 var _capture_button: Button = null
 var _binding_buttons: Dictionary = {}
+var _reset_bindings_button: Button = null
+var _reset_bindings_armed: bool = false
+var _dragging_sliders: Dictionary = {}
 
 func _ready() -> void:
 	_connect_buttons()
@@ -56,25 +59,37 @@ func _connect_audio_controls() -> void:
 func _wire_slider(slider: HSlider, bus_name: String, value_label: Label) -> void:
 	if slider == null:
 		return
-	var changed := Callable(self, "_on_slider_changed").bind(bus_name, value_label)
+	var changed := Callable(self, "_on_slider_changed").bind(bus_name, value_label, slider)
 	if not slider.value_changed.is_connected(changed):
 		slider.value_changed.connect(changed)
-	var ended := Callable(self, "_on_slider_drag_ended").bind(bus_name)
+	var started := Callable(self, "_on_slider_drag_started").bind(slider)
+	if not slider.drag_started.is_connected(started):
+		slider.drag_started.connect(started)
+	var ended := Callable(self, "_on_slider_drag_ended").bind(bus_name, slider)
 	if not slider.drag_ended.is_connected(ended):
 		slider.drag_ended.connect(ended)
 
-func _on_slider_changed(value: float, bus_name: String, value_label: Label) -> void:
+func _on_slider_drag_started(slider: HSlider) -> void:
+	_dragging_sliders[slider] = true
+
+func _on_slider_changed(value: float, bus_name: String, value_label: Label, slider: HSlider = null) -> void:
 	if value_label != null:
 		value_label.text = "%d%%" % int(round(value * 100.0))
 	var director := _director()
 	if director != null:
 		director.call("set_bus_linear", bus_name, value, false)
+		# Keyboard/gamepad adjustments never emit drag_ended: persist
+		# them immediately (mouse drags persist once, on release).
+		if slider == null or not bool(_dragging_sliders.get(slider, false)):
+			director.call("save_volumes")
 	else:
 		var idx := AudioServer.get_bus_index(bus_name)
 		if idx >= 0:
 			AudioServer.set_bus_volume_db(idx, -60.0 if value <= 0.001 else linear_to_db(maxf(value, 0.001)))
 
-func _on_slider_drag_ended(_changed: bool, bus_name: String) -> void:
+func _on_slider_drag_ended(_changed: bool, bus_name: String, slider: HSlider = null) -> void:
+	if slider != null:
+		_dragging_sliders[slider] = false
 	var director := _director()
 	if director != null:
 		director.call("save_volumes")
@@ -136,9 +151,15 @@ func _on_back_pressed() -> void:
 func _select_mode(mode: String) -> void:
 	if mode != MODE_WINDOWED and mode != MODE_FULLSCREEN:
 		return
+	if mode == _current_mode:
+		_set_feedback("Already using %s" % ("Fullscreen" if mode == MODE_FULLSCREEN else "Windowed"))
+		return
 	_current_mode = mode
 	_apply_mode(mode)
-	_set_feedback("" if _save_mode(mode) else "Could not save setting")
+	if _save_mode(mode):
+		_set_feedback("Display saved: %s" % ("Fullscreen" if mode == MODE_FULLSCREEN else "Windowed"))
+	else:
+		_set_feedback("Could not save setting")
 
 func _apply_mode(mode: String) -> void:
 	if mode == MODE_FULLSCREEN:
@@ -154,10 +175,14 @@ func _save_mode(mode: String) -> bool:
 	return config.save(SETTINGS_PATH) == OK
 
 func _refresh_ui() -> void:
+	# Both modes stay clickable (a disabled "current" button reads as
+	# unavailable); the active mode carries a check mark instead.
 	if _windowed_button != null:
-		_windowed_button.disabled = _current_mode == MODE_WINDOWED
+		_windowed_button.disabled = false
+		_windowed_button.text = "Windowed ✓" if _current_mode == MODE_WINDOWED else "Windowed"
 	if _fullscreen_button != null:
-		_fullscreen_button.disabled = _current_mode == MODE_FULLSCREEN
+		_fullscreen_button.disabled = false
+		_fullscreen_button.text = "Fullscreen ✓" if _current_mode == MODE_FULLSCREEN else "Fullscreen"
 	if _current_mode_label != null:
 		_current_mode_label.text = "Current: Fullscreen" if _current_mode == MODE_FULLSCREEN else "Current: Windowed"
 
@@ -176,10 +201,15 @@ func _connect_buttons() -> void:
 # -------------------------------------------------------------------- F7 UI
 func _build_f7_sections() -> void:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 118)
+	# Take whatever panel space remains (never overflow the panel):
+	# display/audio stay pinned, accessibility + bindings scroll.
+	scroll.custom_minimum_size = Vector2(0, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 6)
 	scroll.add_child(box)
 	add_child(scroll)
 	if _back_button != null:
@@ -199,7 +229,7 @@ func _build_f7_sections() -> void:
 		row.add_theme_constant_override("separation", 6)
 		var lab := Label.new()
 		lab.text = _action_display_name(action)
-		lab.custom_minimum_size = Vector2(96, 0)
+		lab.custom_minimum_size = Vector2(120, 0)
 		row.add_child(lab)
 		var btn := Button.new()
 		btn.text = GameManager.get_binding_text(action)
@@ -209,8 +239,10 @@ func _build_f7_sections() -> void:
 		box.add_child(row)
 		_binding_buttons[action] = btn
 	var reset_btn := Button.new()
+	_reset_bindings_button = reset_btn
 	reset_btn.text = "Reset bindings to defaults"
-	reset_btn.pressed.connect(_on_reset_bindings_pressed)
+	reset_btn.set_meta("is_reset_bindings_button", true)
+	reset_btn.pressed.connect(_on_reset_bindings_pressed.bind(reset_btn))
 	box.add_child(reset_btn)
 
 func _add_section_label(box: VBoxContainer, text: String) -> void:
@@ -223,7 +255,7 @@ func _add_slider_row(box: VBoxContainer, label_text: String, min_v: float, max_v
 	row.add_theme_constant_override("separation", 6)
 	var lab := Label.new()
 	lab.text = label_text
-	lab.custom_minimum_size = Vector2(96, 0)
+	lab.custom_minimum_size = Vector2(120, 0)
 	row.add_child(lab)
 	var slider := HSlider.new()
 	slider.min_value = min_v
@@ -237,9 +269,17 @@ func _add_slider_row(box: VBoxContainer, label_text: String, min_v: float, max_v
 	val.custom_minimum_size = Vector2(38, 0)
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(val)
+	slider.drag_started.connect(func() -> void:
+		_dragging_sliders[slider] = true)
 	slider.value_changed.connect(func(v: float) -> void:
-		val.text = _format_slider_value(cfg_key, v))
+		val.text = _format_slider_value(cfg_key, v)
+		# Keyboard/gamepad steps never emit drag_ended: save+apply now.
+		if not bool(_dragging_sliders.get(slider, false)):
+			_save_cfg_value("accessibility", cfg_key, v)
+			GameManager.apply_accessibility_settings()
+			_set_feedback("Setting saved"))
 	slider.drag_ended.connect(func(_changed: bool) -> void:
+		_dragging_sliders[slider] = false
 		_save_cfg_value("accessibility", cfg_key, slider.value)
 		GameManager.apply_accessibility_settings()
 		_set_feedback("Setting saved"))
@@ -255,6 +295,9 @@ func _on_autosave_toggled(pressed: bool) -> void:
 	_set_feedback("Autosave on" if pressed else "Autosave off")
 
 func _begin_capture(action: StringName, btn: Button) -> void:
+	_reset_bindings_armed = false
+	if _reset_bindings_button != null:
+		_reset_bindings_button.text = "Reset bindings to defaults"
 	_capture_action = action
 	_capture_button = btn
 	if btn != null:
@@ -299,9 +342,19 @@ func _refresh_binding_labels() -> void:
 		if btn != null:
 			btn.text = GameManager.get_binding_text(action_v as StringName)
 
-func _on_reset_bindings_pressed() -> void:
+func _on_reset_bindings_pressed(btn: Button = null) -> void:
+	# Two-step like save deletion: one stray click must not wipe binds.
+	if not _reset_bindings_armed:
+		_reset_bindings_armed = true
+		if btn != null:
+			btn.text = "Press again to reset bindings"
+		_set_feedback("Press the reset button again to confirm")
+		return
+	_reset_bindings_armed = false
 	GameManager.reset_input_bindings()
 	_refresh_binding_labels()
+	if btn != null:
+		btn.text = "Reset bindings to defaults"
 	_set_feedback("Bindings reset to defaults")
 
 func _action_display_name(action: StringName) -> String:

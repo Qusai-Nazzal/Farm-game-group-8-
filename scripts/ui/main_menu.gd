@@ -238,6 +238,7 @@ func _on_cancel_new_game_pressed() -> void:
 func _start_game(load_save: bool, path: String = "") -> void:
 	_transitioning = true
 	_set_all_buttons_enabled(false)
+	_set_feedback("Loading...")
 	GameManager.pending_load = load_save
 	GameManager.pending_save_path = path if load_save else ""
 	var tw := create_tween()
@@ -261,8 +262,24 @@ func _cancel_confirmation() -> void:
 	_show_root_view()
 	_set_feedback("")
 
+var _title_tween: Tween
+
+
+func _set_title_alpha(alpha: float) -> void:
+	if _title_label == null and _subtitle_label == null:
+		return
+	if _title_tween != null and _title_tween.is_valid():
+		_title_tween.kill()
+	_title_tween = create_tween()
+	for ctrl in [_title_label, _subtitle_label]:
+		var c := ctrl as Control
+		if c != null:
+			_title_tween.parallel().tween_property(c, "modulate:a", alpha, 0.16)
+
+
 func _show_root_view() -> void:
 	_confirming_new_game = false
+	_set_title_alpha(1.0)
 	_refresh_slots()
 	if _root_view != null:
 		_root_view.visible = true
@@ -287,11 +304,16 @@ func _show_settings_view() -> void:
 	if _settings_panel != null:
 		_settings_panel.visible = true
 		_settings_panel.refresh()
-	_set_panel_top(-108.0)
+	# Settings needs the full height: grow the panel into the title
+	# band (title fades out) so the accessibility/bindings scroll
+	# gets a usable viewport instead of being squeezed/clipped.
+	_set_title_alpha(0.0)
+	_set_panel_top(-170.0)
 	_animate_view_in(_settings_panel, _first_button(_settings_panel))
 
 func _show_multiplayer_view() -> void:
 	_confirming_new_game = false
+	_set_title_alpha(1.0)
 	if _root_view != null:
 		_root_view.visible = false
 	if _confirm_view != null:
@@ -300,15 +322,16 @@ func _show_multiplayer_view() -> void:
 		_settings_panel.visible = false
 	if _multiplayer_view != null:
 		_multiplayer_view.visible = true
-	_set_panel_top(-96.0)
+	_set_panel_top(-108.0)
 	_animate_view_in(_multiplayer_view, _host_button)
 
 func _show_confirm_view() -> void:
+	_set_title_alpha(1.0)
 	if _root_view != null:
 		_root_view.visible = false
 	if _confirm_view != null:
 		_confirm_view.visible = true
-	_set_panel_top(-96.0)
+	_set_panel_top(-108.0)
 	_animate_view_in(_confirm_view, _cancel_new_game_button)
 
 func _animate_view_in(view: Control, focus_target: Control) -> void:
@@ -383,12 +406,20 @@ func _first_empty_slot_path() -> String:
 
 func _build_slots_ui() -> void:
 	_root_view.add_theme_constant_override("separation", 4)
+	var heading := Label.new()
+	heading.text = "Saved games"
+	heading.theme_type_variation = &"Caption"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_root_view.add_child(heading)
 	_slot_box = VBoxContainer.new()
 	_slot_box.add_theme_constant_override("separation", 4)
 	_slot_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 30)
+	scroll.custom_minimum_size = Vector2(0, 54)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Keep the keyboard/gamepad-focused slot row scrolled into view.
+	scroll.follow_focus = true
 	scroll.add_child(_slot_box)
 	_root_view.add_child(scroll)
 	_refresh_slots()
@@ -405,35 +436,54 @@ func _refresh_slots() -> void:
 		if i == 0 and not exists:
 			continue
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+		row.add_theme_constant_override("separation", 8)
 		var lab := Label.new()
 		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var peek_kind := SaveService.peek_save_kind(path)
 		var valid := exists and (SaveService.validate_save_file(path) or peek_kind == SaveService.MODE_MULTIPLAYER)
 		if not exists:
 			lab.text = "%s — Empty" % SaveService.SLOT_LABELS[i]
+			lab.add_theme_color_override("font_color", Color(0.62, 0.52, 0.42))
 		elif not valid:
 			lab.text = "%s — Corrupt save" % SaveService.SLOT_LABELS[i]
-		elif peek_kind == SaveService.MODE_MULTIPLAYER and not SaveService.validate_save_file(path):
-			lab.text = "%s — Multiplayer save" % SaveService.SLOT_LABELS[i]
+			lab.add_theme_color_override("font_color", Color(0.72, 0.31, 0.24))
 		else:
 			var meta := SaveService.peek_slot_preview(path)
-			var stamp := ""
-			if meta.has("saved_at"):
-				stamp = " · " + Time.get_datetime_string_from_unix_time(int(meta["saved_at"]), true)
-			lab.text = "%s — Day %d · %dg%s" % [SaveService.SLOT_LABELS[i], int(meta.get("day", 1)), int(meta.get("money", 0)), stamp]
+			var stamp := _format_save_stamp(meta)
+			var kind_tag := " · Multiplayer" if peek_kind == SaveService.MODE_MULTIPLAYER else ""
+			lab.text = "%s%s — Day %d · %dg%s" % [SaveService.SLOT_LABELS[i], kind_tag, int(meta.get("day", 1)), int(meta.get("money", 0)), stamp]
+			if meta.has("saved_at") and int(meta["saved_at"]) > 0:
+				lab.tooltip_text = Time.get_datetime_string_from_unix_time(int(meta["saved_at"]), true)
 		row.add_child(lab)
 		var load_btn := Button.new()
 		load_btn.text = "Load"
+		load_btn.custom_minimum_size = Vector2(58, 26)
 		load_btn.disabled = not valid
+		# Remember the idle state so re-enabling after a cancelled
+		# transition never resurrects Load on empty/corrupt slots.
+		load_btn.set_meta("idle_disabled", not valid)
 		load_btn.pressed.connect(_on_slot_load_pressed.bind(path))
 		row.add_child(load_btn)
 		var del_btn := Button.new()
 		del_btn.text = "Delete"
+		del_btn.custom_minimum_size = Vector2(58, 26)
 		del_btn.disabled = not exists
+		del_btn.visible = exists
+		del_btn.set_meta("idle_disabled", not exists)
+		del_btn.set_meta("is_delete_button", true)
 		del_btn.pressed.connect(_on_slot_delete_pressed.bind(path, del_btn))
 		row.add_child(del_btn)
 		_slot_box.add_child(row)
+
+func _format_save_stamp(meta: Dictionary) -> String:
+	if not meta.has("saved_at") or int(meta["saved_at"]) <= 0:
+		return ""
+	var dt := Time.get_datetime_dict_from_unix_time(int(meta["saved_at"]))
+	var months: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+	var month := months[clampi(int(dt.get("month", 1)) - 1, 0, 11)]
+	return " · %d %s %02d:%02d" % [int(dt.get("day", 1)), month, int(dt.get("hour", 0)), int(dt.get("minute", 0))]
+
 
 func _on_slot_load_pressed(path: String) -> void:
 	if _transitioning or _confirming_new_game:
@@ -458,6 +508,7 @@ func _on_slot_delete_pressed(path: String, btn: Button) -> void:
 		return
 	if _confirm_delete_path != path:
 		_confirm_delete_path = path
+		_reset_delete_buttons()
 		if btn != null:
 			btn.text = "Sure?"
 		_set_feedback("Press Delete again to erase this save")
@@ -470,12 +521,31 @@ func _on_slot_delete_pressed(path: String, btn: Button) -> void:
 	_set_feedback("Save deleted")
 	_refresh_slots()
 	_refresh_continue_button()
+	# Rows were rebuilt (the focused button is gone): restore focus.
+	call_deferred("_grab_root_focus")
+
+
+func _reset_delete_buttons() -> void:
+	if _slot_box == null:
+		return
+	for child in _slot_box.get_children():
+		_reset_delete_buttons_deep(child)
+
+
+func _reset_delete_buttons_deep(node: Node) -> void:
+	if node is Button and (node as Button).has_meta("is_delete_button"):
+		(node as Button).text = "Delete"
+	for child in node.get_children():
+		_reset_delete_buttons_deep(child)
 
 func _set_all_buttons_enabled(enabled: bool) -> void:
 	for button in [_continue_button, _new_game_button, _settings_button, _multiplayer_button, _quit_button, _confirm_new_game_button, _cancel_new_game_button]:
 		if button != null:
 			button.disabled = not enabled
 	_set_slot_buttons_enabled(enabled)
+	if enabled:
+		# Re-enabling must not resurrect Continue without a save.
+		_refresh_continue_button()
 
 func _set_slot_buttons_enabled(enabled: bool) -> void:
 	if _slot_box == null:
@@ -485,7 +555,11 @@ func _set_slot_buttons_enabled(enabled: bool) -> void:
 
 func _set_buttons_enabled_deep(node: Node, enabled: bool) -> void:
 	if node is Button:
-		(node as Button).disabled = not enabled
+		var b := node as Button
+		if enabled and b.has_meta("idle_disabled"):
+			b.disabled = bool(b.get_meta("idle_disabled"))
+		else:
+			b.disabled = not enabled
 	for child in node.get_children():
 		_set_buttons_enabled_deep(child, enabled)
 

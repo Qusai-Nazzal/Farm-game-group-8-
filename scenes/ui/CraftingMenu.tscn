@@ -31,9 +31,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -176.0
-offset_top = -180.0
+offset_top = -172.0
 offset_right = 176.0
-offset_bottom = 180.0
+offset_bottom = 172.0
 theme_type_variation = &"Card"
 
 [node name="Margin" type="MarginContainer" parent="Root/Panel" unique_id=2100000018]
@@ -53,7 +53,6 @@ theme_override_constants/separation = 8
 [node name="Heading" type="Label" parent="Root/Panel/Margin/Body/HeaderRow" unique_id=2100000021]
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 2
 theme_type_variation = &"Heading"
 text = "Crafting"
 
@@ -64,19 +63,32 @@ layout_mode = 2
 focus_mode = 2
 text = "Close"
 
-[node name="RowsBox" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2100000023]
+[node name="RowsScroll" type="ScrollContainer" parent="Root/Panel/Margin/Body" unique_id=2100000030]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="ScrollBody" type="VBoxContainer" parent="Root/Panel/Margin/Body/RowsScroll" unique_id=2100000031]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="RowsBox" type="VBoxContainer" parent="Root/Panel/Margin/Body/RowsScroll/ScrollBody" unique_id=2100000023]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="UpgradeTitle" type="Label" parent="Root/Panel/Margin/Body" unique_id=2100000026]
+[node name="UpgradeTitle" type="Label" parent="Root/Panel/Margin/Body/RowsScroll/ScrollBody" unique_id=2100000026]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"Caption"
 text = "Tool Upgrades"
 
-[node name="UpgradeBox" type="VBoxContainer" parent="Root/Panel/Margin/Body" unique_id=2100000027]
+[node name="UpgradeBox" type="VBoxContainer" parent="Root/Panel/Margin/Body/RowsScroll/ScrollBody" unique_id=2100000027]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2

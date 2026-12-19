@@ -30,6 +30,20 @@ var _confirming_return: bool = false
 @onready var _cancel_return_button: Button = %CancelReturnButton
 @onready var _feedback_label: Label = %FeedbackLabel
 @onready var _confirm_text_label: Label = %ConfirmTextLabel
+@onready var _panel: PanelContainer = $Root/Panel
+
+var _panel_tween: Tween
+
+
+func _set_panel_offsets(top: float, bottom: float) -> void:
+	if _panel == null:
+		return
+	if _panel_tween != null and _panel_tween.is_valid():
+		_panel_tween.kill()
+	_panel_tween = create_tween()
+	_panel_tween.set_parallel(true)
+	_panel_tween.tween_property(_panel, "offset_top", top, 0.16)
+	_panel_tween.tween_property(_panel, "offset_bottom", bottom, 0.16)
 
 func _ready() -> void:
 	visible = false
@@ -162,6 +176,7 @@ func _cancel_confirmation() -> void:
 
 func _show_root_view() -> void:
 	_confirming_return = false
+	_set_panel_offsets(-152.0, 152.0)
 	if _root_view != null:
 		_root_view.visible = true
 	if _confirm_view != null:
@@ -173,6 +188,9 @@ func _show_root_view() -> void:
 
 func _show_settings_view() -> void:
 	_confirming_return = false
+	# Grow to near-full height so the settings scroll (accessibility
+	# + key bindings) gets a usable viewport; restored on root view.
+	_set_panel_offsets(-170.0, 170.0)
 	if _root_view != null:
 		_root_view.visible = false
 	if _confirm_view != null:
@@ -197,6 +215,7 @@ func _first_enabled_button(node: Node) -> Button:
 	return null
 
 func _show_confirm_view() -> void:
+	_set_panel_offsets(-152.0, 152.0)
 	if _root_view != null:
 		_root_view.visible = false
 	if _confirm_view != null:

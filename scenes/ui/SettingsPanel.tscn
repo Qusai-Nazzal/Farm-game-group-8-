@@ -4,13 +4,15 @@
 
 [node name="SettingsPanel" type="VBoxContainer" unique_id=770030001]
 layout_mode = 2
+size_flags_vertical = 3
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 script = ExtResource("1_setp")
 
 [node name="Heading" type="Label" parent="." unique_id=770030002]
 layout_mode = 2
 theme_type_variation = &"Heading"
+theme_override_font_sizes/font_size = 20
 text = "Settings"
 horizontal_alignment = 1
 
@@ -21,7 +23,7 @@ theme_override_constants/separation = 8
 
 [node name="WindowedButton" type="Button" parent="DisplayRow" unique_id=770030004]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
@@ -29,7 +31,7 @@ text = "Windowed"
 
 [node name="FullscreenButton" type="Button" parent="DisplayRow" unique_id=770030005]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
@@ -65,7 +67,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 2
+focus_mode = 2
 max_value = 1.0
 step = 0.01
 value = 1.0
@@ -78,9 +80,9 @@ mouse_filter = 2
 text = "100%"
 horizontal_alignment = 2
 
-[node name="MuteCheck" type="CheckBox" parent="MasterRow" unique_id=770080021]
+[node name="MuteCheck" type="CheckBox" parent="." unique_id=770080021]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(62, 0)
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 focus_mode = 2
 text = "Mute"
@@ -101,7 +103,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 2
+focus_mode = 2
 max_value = 1.0
 step = 0.01
 value = 0.65
@@ -130,7 +132,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 2
+focus_mode = 2
 max_value = 1.0
 step = 0.01
 value = 0.9
@@ -159,7 +161,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 2
+focus_mode = 2
 max_value = 1.0
 step = 0.01
 value = 0.85
@@ -182,7 +184,7 @@ autowrap_mode = 2
 
 [node name="BackButton" type="Button" parent="." unique_id=770030008]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 30)
+custom_minimum_size = Vector2(220, 28)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 2

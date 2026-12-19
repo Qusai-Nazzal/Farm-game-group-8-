@@ -86,9 +86,3 @@ collision_mask = 2
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractionArea"]
 shape = SubResource("CircleShape2D_oliver")
 
-[node name="PromptMarker" type="Polygon2D" parent="."]
-visible = false
-position = Vector2(10, -30)
-z_index = 5
-color = Color(0.95, 0.75, 0.25, 1)
-polygon = PackedVector2Array(0, -6, 4, 0, 0, 6, -4, 0)
