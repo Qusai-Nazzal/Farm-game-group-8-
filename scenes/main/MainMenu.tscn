@@ -88,6 +88,7 @@ offset_left = -150.0
 offset_top = -108.0
 offset_right = 150.0
 offset_bottom = 172.0
+grow_horizontal = 2
 theme_type_variation = &"Card"
 
 [node name="Margin" type="MarginContainer" parent="Panel" unique_id=1858035332]

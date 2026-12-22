@@ -415,7 +415,7 @@ func _build_slots_ui() -> void:
 	_slot_box.add_theme_constant_override("separation", 4)
 	_slot_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 54)
+	scroll.custom_minimum_size = Vector2(0, 44)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	# Keep the keyboard/gamepad-focused slot row scrolled into view.
@@ -440,6 +440,10 @@ func _refresh_slots() -> void:
 		var lab := Label.new()
 		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		# Wrap instead of forcing width: a long save label must never
+		# widen the panel past its anchored rect (minimum-size clamp
+		# grows the rect rightward and de-centers the whole menu).
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var peek_kind := SaveService.peek_save_kind(path)
 		var valid := exists and (SaveService.validate_save_file(path) or peek_kind == SaveService.MODE_MULTIPLAYER)
 		if not exists:

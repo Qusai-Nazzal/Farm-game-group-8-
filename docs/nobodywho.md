@@ -11,19 +11,22 @@ whenever the model is loading, unavailable, cancelled, or timed out.
   - Release asset: `nobodywho-godot-nobodywho-godot-v14.0.0.zip` (367,009,552 bytes, all platforms)
   - Upstream: https://github.com/nobodywho-ooo/nobodywho/releases/tag/nobodywho-godot-v14.0.0
   - Requires Godot 4.6 or newer (project uses 4.8 stable).
-- This repo's `addons/nobodywho/` is a **Windows-x86_64-trimmed** copy of the
-  release layout: `nobodywho.gdextension` (Windows library entries only),
-  `libnobodywho-godot-x86_64-pc-windows-msvc-release.dll` (145,620,992 bytes),
-  `LICENSE`, `icon.svg`. The 40 MB `.pdb` and non-Windows libraries from the
-  zip are intentionally not committed. To enable other platforms, re-copy the
-  full `addons/nobodywho` folder from the release zip over this one.
+- This repo's `addons/nobodywho/` is a **Windows-x86_64 + macOS-trimmed**
+  copy of the release layout: `nobodywho.gdextension` (Windows and macOS
+  library entries), `libnobodywho-godot-x86_64-pc-windows-msvc-release.dll`
+  (145,620,992 bytes), `libnobodywho-godot-x86_64-apple-darwin-release.dylib`
+  (Intel macOS) and `libnobodywho-godot-aarch64-apple-darwin-release.dylib`
+  (Apple Silicon), `LICENSE`, `icon.svg`. The 40 MB `.pdb` and Linux/Android/iOS
+  libraries from the zip are intentionally not committed. To enable other
+  platforms, re-copy the full `addons/nobodywho` folder from the release zip
+  over this one.
 - License: **EUPL-1.2** (see `addons/nobodywho/LICENSE`, shipped upstream).
   Keep the license file with any redistribution of the extension binary and
   review EUPL obligations before public distribution.
-- The Windows DLL (145,620,992 bytes) exceeds GitHub's 100 MB file limit and
-  is therefore stored via **Git LFS** (see `.gitattributes`). Clone with
-  `git lfs install` + `git clone` (or `git lfs pull`) or the DLL will be a
-  small text pointer instead of the real library.
+- The Windows DLL and both macOS dylibs exceed GitHub's 100 MB file limit
+  and are therefore stored via **Git LFS** (see `.gitattributes`). Clone with
+  `git lfs install` + `git clone` (or `git lfs pull`) or the binaries will be
+  small text pointers instead of the real libraries.
 
 ## Model
 
